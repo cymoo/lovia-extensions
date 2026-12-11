@@ -83,15 +83,23 @@ def gated() -> type[Gate]:
     return Gate
 
 
+class Turns(list):  # type: ignore[type-arg]
+    """The model's script; ``seen`` holds what it was sent on each turn."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.seen: list[list[Any]] = []
+
+
 @pytest.fixture
-def script(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
+def script(monkeypatch: pytest.MonkeyPatch) -> Turns:
     """The model's turns, in order (``lovia.testing``'s ``text`` and ``call``,
     or a :class:`Gate` around one). The chat's title is not one of them."""
     from lovia.testing import ScriptedProvider, text
     from lovia.web.config import models as models_module
     from lovia.web.titles import TITLE_INSTRUCTIONS
 
-    turns: list[Any] = []
+    turns = Turns()
 
     class Scripted(ScriptedProvider):
         def __init__(self) -> None:
@@ -101,6 +109,7 @@ def script(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
         def _pop(self, input: Any) -> Any:
             if any(getattr(e, "content", None) == TITLE_INSTRUCTIONS for e in input):
                 return text("A title")
+            turns.seen.append(list(input))
             return super()._pop(input)
 
         async def stream(self, entries: Any, **kwargs: Any) -> Any:

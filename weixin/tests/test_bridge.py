@@ -368,18 +368,31 @@ async def test_send_weixin_file_reaches_wechat(
     assert kinds == [1, 3]
 
 
-async def test_send_weixin_file_refuses_outside_a_wechat_chat(
-    served: Any, fake: FakeILink, script: list[Any]
+def _system(turn: list[Any]) -> str:
+    return next(str(e.content) for e in turn if getattr(e, "role", None) == "system")
+
+
+async def test_a_wechat_chat_is_told_so(
+    served: Any, fake: FakeILink, script: Any, until: Any
+) -> None:
+    script.append(text("hi"))
+    fake.says_text("hello")
+    await until(lambda: fake.texts() == ["hi"])
+    assert "## This chat is on WeChat" in _system(script.seen[0])
+
+
+async def test_a_page_chat_has_no_wechat_note_or_file_tool(
+    served: Any, fake: FakeILink, script: Any
 ) -> None:
     (served.workspace / "report.pdf").write_bytes(b"%PDF-1.4 report")
-    assert "send_weixin_file" in (await served.client.get("/api/agents/lovia")).json()["tools"]
     script += [call("send_weixin_file", {"path": "report.pdf"}), text("could not")]
     # A chat started from the page, not from WeChat.
     res = await served.client.post("/api/chat", json={"message": "send me the report"})
     assert res.status_code == 200, res.text
+    assert "WeChat" not in _system(script.seen[0])
     messages = await _messages(served, res.json()["session_id"])
     result = next(m for m in messages if m["role"] == "tool")
-    assert "did not come from WeChat" in result["content"]
+    assert "send_weixin_file" in result["content"]  # no such tool here
     assert not fake.uploads and not fake.sent
 
 

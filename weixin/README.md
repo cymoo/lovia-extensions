@@ -41,7 +41,9 @@ The assistant's answer comes back as plain text.
 - When the assistant needs your approval it says what for: reply `1` to
   allow, `2` to refuse. Anything else is an ordinary message.
 - A message sent while the assistant is working reaches it at once.
-- The assistant can send you a file from its workspace (`send_weixin_file`).
+- The assistant knows the chat is on WeChat: it keeps answers short, without
+  tables, and sends you a file from its workspace (`send_weixin_file`) rather
+  than pasting it. Chats started on the page get neither the note nor the tool.
 - The chat is an ordinary lovia chat: open it on the page to read it in full.
 - Runs lovia starts in that chat by itself (a schedule, say) answer in WeChat
   too.
