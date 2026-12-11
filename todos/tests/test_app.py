@@ -86,6 +86,26 @@ async def test_the_assistant_ticks_one_off_when_told(lovia_web: Any, script: Any
     assert done["text"] == "交物业费" and done["done_by"] == "assistant"
 
 
+async def test_a_new_todo_names_the_open_ones_it_may_finish(lovia_web: Any, script: Any) -> None:
+    served = await lovia_web()
+    book = (await served.client.post("/ext/todos/items", json={"text": "约牙医"})).json()
+    await served.client.post("/ext/todos/items", json={"text": "给猫买猫粮"})
+    script.extend(
+        [
+            call("note_todo", {"text": "去看牙医", "due": "2026-12-17"}),
+            call("complete_todo", {"match": book["id"]}),
+            text("约好了，记下周四去看牙医。"),
+        ]
+    )
+    await _chat(served, "牙医约好了，周四下午三点。")
+
+    noted = next(r for r in _tool_results(script.seen) if "Added to" in r)
+    assert f"[{book['id']}] 约牙医" in noted and "猫粮" not in noted
+    listing = await _items(served)
+    assert [t["text"] for t in listing["done"]] == ["约牙医"]
+    assert {t["text"] for t in listing["open"]} == {"去看牙医", "给猫买猫粮"}
+
+
 async def test_the_page_adds_edits_ticks_and_removes(lovia_web: Any, script: Any) -> None:
     served = await lovia_web()
     c = served.client

@@ -86,7 +86,15 @@ def capture_tools(store: Store) -> list[Any]:
         )
         if not new:
             return f"Already on the user's to-do list: {todo.text}{_when(todo.due)}."
-        return f"Added to the user's to-do list: {todo.text}{_when(todo.due)}."
+        added = f"Added to the user's to-do list: {todo.text}{_when(todo.due)}."
+        near = store.related(todo)
+        if not near:
+            return added
+        lines = "\n".join(f"[{t.id}] {t.text}{_when(t.due)}" for t in near)
+        return (
+            f"{added}\nAlso open, from earlier:\n{lines}\n"
+            "If what the user said finishes one of these, call complete_todo with its id."
+        )
 
     @tool
     async def complete_todo(
