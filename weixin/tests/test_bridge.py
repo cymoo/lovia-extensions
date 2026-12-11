@@ -261,7 +261,7 @@ async def test_a_message_during_a_run_steers_it(
     script += [gate, text("answer to both")]
     fake.says_text("第一条")
     session_id = await until(lambda: _session(served))
-    await until(lambda: _live(served))
+    await until(lambda: gate.reached)
     fake.says_text("第二条")
     await until(lambda: len(fake.cursors) and fake.cursors[-1] == "2" and _taken(bridges))
     gate.open()
@@ -275,10 +275,6 @@ async def test_a_message_during_a_run_steers_it(
 async def _session(served: Any) -> str | None:
     status = (await served.client.get("/ext/weixin/status")).json()
     return status.get("session_id")
-
-
-async def _live(served: Any) -> bool:
-    return bool((await served.client.get("/api/runs")).json())
 
 
 async def test_new_and_stop(
@@ -297,7 +293,7 @@ async def test_new_and_stop(
     gate = gated(text("never said"))
     script.append(gate)
     fake.says_text("second chat")
-    await until(lambda: _live(served))
+    await until(lambda: gate.reached)
     fake.says_text("/stop")
     await until(lambda: fake.texts()[-1] == "已停止。")
     await until(lambda: _idle(served))

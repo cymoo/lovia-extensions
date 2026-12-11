@@ -68,12 +68,16 @@ class Gate:
 
     def __init__(self, then: Any) -> None:
         self.then = then
+        #: The model was called: the run has read its input. A message sent
+        #: before this joins the first turn instead of steering a later one.
+        self.reached = False
         self._opened = asyncio.Event()
 
     def open(self) -> None:
         self._opened.set()
 
     async def wait(self) -> None:
+        self.reached = True
         await self._opened.wait()
 
 
