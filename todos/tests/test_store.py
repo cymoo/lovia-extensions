@@ -67,6 +67,20 @@ def test_chats_learn_titles_and_go(tmp_path: Path) -> None:
     assert store.chat("elsewhere") is None
     store.chats_gone(["s2"])
     assert store.unknown_chats() == []
+    # Events were missed: every title is read again, until an event says it.
+    store.doubt_chats()
+    assert store.unknown_chats() == ["s1"]
+    store.retitle("s1", "预算")
+    assert store.unknown_chats() == []
     store.chats_gone(None)
     assert store.chat("s1").gone  # type: ignore[union-attr]
     assert len(store.open()) == 2  # the to-dos stay
+
+
+def test_a_removed_todo_comes_back_as_it_was(tmp_path: Path) -> None:
+    store = Store(tmp_path / "todos.json")
+    todo, _ = store.note("给王总回电话", session_id="s1", quote="提醒我给王总回电话")
+    store.remove(todo.id)
+    assert store.restore(todo) == todo
+    assert store.restore(todo) is store.get(todo.id)  # twice is once
+    assert len(store.todos) == 1

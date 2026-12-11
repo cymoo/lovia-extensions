@@ -107,9 +107,15 @@ async def test_the_page_adds_edits_ticks_and_removes(lovia_web: Any, script: Any
     assert (await c.post("/ext/todos/items", json={"text": "   "})).status_code == 422
     assert (await c.patch(url, json={"text": ""})).status_code == 422
     assert (await c.patch("/ext/todos/items/nope", json={"done": True})).status_code == 404
+    [listed] = (await _items(served))["open"]
     assert (await c.delete(url)).status_code == 204
     assert (await c.delete(url)).status_code == 404
     assert (await _items(served))["open"] == []
+
+    # Undo: the to-do comes back as the list had it.
+    back = await c.post("/ext/todos/items/restore", json=listed)
+    assert back.status_code == 201 and back.json() == listed
+    assert (await _items(served))["open"] == [listed]
 
 
 async def test_a_deleted_chat_leaves_its_todos(lovia_web: Any, script: Any) -> None:

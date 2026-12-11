@@ -172,6 +172,9 @@ def build_router(store: Store, api: Any) -> APIRouter:
             except Exception as exc:  # a title is a nicety: never fail the list
                 log.warning("title of chat %s: %s", session_id, exc)
                 return
+            # An event that came during the read is newer than what it read.
+            if session_id not in store.unknown_chats():
+                return
             if body.get("exists") is False:
                 store.chats_gone([session_id])
             else:
@@ -200,6 +203,11 @@ def build_router(store: Store, api: Any) -> APIRouter:
         if not text:
             raise HTTPException(422, "the to-do is empty")
         return _out(store, store.add(text, body.due))
+
+    @router.post("/items/restore", response_model=TodoOut, status_code=201)
+    async def restore(body: Todo) -> TodoOut:
+        """Undo a removal: the to-do as ``GET /items`` sent it."""
+        return _out(store, store.restore(body))
 
     @router.patch("/items/{todo_id}", response_model=TodoOut)
     async def edit(todo_id: str, body: TodoPatch) -> TodoOut:
@@ -241,6 +249,8 @@ async def follow_events(store: Store, api: Any, retry: float = 2.0) -> None:
         try:
             async with api.stream("GET", "/api/events") as res:
                 res.raise_for_status()
+                # The stream replays nothing: read each title again, once.
+                store.doubt_chats()
                 event = ""
                 async for line in res.aiter_lines():
                     if line.startswith("event:"):
@@ -285,6 +295,7 @@ def build(ctx: ExtensionContext) -> Extension:
 
     return Extension(
         static=Path(__file__).parent / "static",
+        scripts=["view.js"],
         router=build_router(store, ctx.api),
         lifespan=lifespan,
         customize=customize,

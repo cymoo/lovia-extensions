@@ -68,6 +68,7 @@ class Store:
         self._data = (
             _File.model_validate_json(path.read_text("utf-8")) if path.exists() else _File()
         )
+        self._doubted: set[str] = set()
 
     def _save(self) -> None:
         tmp = self.path.with_suffix(".tmp")
@@ -131,6 +132,17 @@ class Store:
         self._save()
         return todo
 
+    def restore(self, todo: Todo) -> Todo:
+        """Put back one just removed (an undo), as it was."""
+        found = self.get(todo.id)
+        if found is not None:
+            return found
+        self._data.todos.append(todo)
+        if todo.session_id is not None:
+            self._data.chats.setdefault(todo.session_id, Chat())
+        self._save()
+        return todo
+
     def edit(self, todo_id: str, **changes: object) -> Todo | None:
         """Change ``text``, ``due`` or ``done`` (a bool) of one; ``None`` when
         there is no such to-do."""
@@ -184,12 +196,21 @@ class Store:
     # -------------------------------------------------------------- chats -
 
     def unknown_chats(self) -> list[str]:
-        """The chats to-dos came from whose title is not known yet."""
+        """The chats to-dos came from whose title is not known, or may have
+        changed unseen."""
         return [
-            sid for sid, chat in self._data.chats.items() if chat.title is None and not chat.gone
+            sid
+            for sid, chat in self._data.chats.items()
+            if not chat.gone and (chat.title is None or sid in self._doubted)
         ]
 
+    def doubt_chats(self) -> None:
+        """What we know of every chat may be stale: the events that would
+        have said so were missed (no listener yet, or it reconnected)."""
+        self._doubted = set(self._data.chats)
+
     def retitle(self, session_id: str, title: str | None) -> None:
+        self._doubted.discard(session_id)
         chat = self._data.chats.get(session_id)
         if chat is not None and chat.title != title:
             chat.title = title
@@ -200,6 +221,7 @@ class Store:
         changed = False
         for sid, chat in self._data.chats.items():
             if (session_ids is None or sid in session_ids) and not chat.gone:
+                self._doubted.discard(sid)
                 chat.gone = changed = True
         if changed:
             self._save()
