@@ -105,19 +105,24 @@ def script(monkeypatch: pytest.MonkeyPatch) -> Turns:
 
     turns = Turns()
 
+    def _titling(entries: Any) -> bool:
+        return any(getattr(e, "content", None) == TITLE_INSTRUCTIONS for e in entries)
+
     class Scripted(ScriptedProvider):
         def __init__(self) -> None:
             super().__init__([])
             self._script = turns  # shared: every agent the server builds pops it
 
         def _pop(self, input: Any) -> Any:
-            if any(getattr(e, "content", None) == TITLE_INSTRUCTIONS for e in input):
+            if _titling(input):
                 return text("A title")
             turns.seen.append(list(input))
             return super()._pop(input)
 
         async def stream(self, entries: Any, **kwargs: Any) -> Any:
-            if turns and isinstance(turns[0], Gate):
+            # A chat's title is asked for alongside its first run: it must not
+            # open (or wait on) a gate meant for that run.
+            if not _titling(entries) and turns and isinstance(turns[0], Gate):
                 gate = turns[0]
                 await gate.wait()
                 turns[0] = gate.then

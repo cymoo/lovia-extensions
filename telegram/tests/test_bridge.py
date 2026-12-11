@@ -43,10 +43,6 @@ async def _chat(served: Any) -> str:
     return str((await _status(served))["session_id"])
 
 
-async def _live(served: Any) -> bool:
-    return bool((await served.client.get("/api/runs")).json())
-
-
 async def _idle(served: Any) -> bool:
     return not (await served.client.get("/api/runs")).json()
 
@@ -410,7 +406,7 @@ async def test_new_and_stop(
     gate = gated(text("never said"))
     script.append(gate)
     fake.says("second chat")
-    await until(lambda: _live(served))
+    await until(lambda: gate.reached)
     fake.says("/stop@lovia_test_bot")
     await until(lambda: fake.texts()[-1] == "已停止。")
     await until(lambda: _idle(served))
