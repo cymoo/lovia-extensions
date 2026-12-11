@@ -39,8 +39,7 @@ Some bold, italic, gone and code_with_under_scores.
 
 1. first
 
-a | b
-1 | 2
+1：2
 
 print("**kept**")
 
@@ -51,8 +50,27 @@ chart
     )
 
 
+def test_emphasis_between_chinese_characters_goes() -> None:
+    assert to_plain("Session 存*已完成*的 run，**粗体**也是") == "Session 存已完成的 run，粗体也是"
+
+
+def test_a_wide_table_reads_a_block_per_row() -> None:
+    markdown = """| 用法 | 你得到什么 | 入口 |
+| --- | --- | --- |
+| 库 | agent 循环 | `pip install lovia` |
+| 现成 harness | 本地助手 | |
+```
+code
+```"""
+    assert to_plain(markdown) == (
+        "库\n你得到什么：agent 循环\n入口：pip install lovia\n\n"
+        "现成 harness\n你得到什么：本地助手\ncode"
+    )
+    assert to_plain("| a | b |\n| 1 | 2 |") == "a | b\n1 | 2"  # no header rule
+
+
 def test_what_is_not_markup_is_left_alone() -> None:
-    text = "rm *.txt *.md, snake_case_name, 2 * 3 * 4, a_b"
+    text = "rm *.txt *.md, snake_case_name, 2 * 3 * 4, a_b, a*b*c"
     assert to_plain(text) == text
 
 
