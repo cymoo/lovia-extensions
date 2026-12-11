@@ -1,0 +1,89 @@
+# lovia-extensions
+
+[中文](README-zh.md)
+
+The official extensions for [lovia web](https://github.com/cymoo/lovia).
+An extension is a Python package that adds pages, gives the assistant tools,
+or connects a chat app. Extensions are **beta** in lovia and may still change.
+
+An extension runs as lovia itself, with everything lovia can reach: install
+only ones you trust.
+
+## Catalog
+
+| Extension | What it does | Install | Status |
+| --- | --- | --- | --- |
+| [weixin](weixin/) | Talk to the assistant from WeChat (ClawBot / iLink): text, voice, images and files in; answers, approvals and files out | `lovia-weixin` | Beta; not yet tried against WeChat's servers |
+
+**To install one:** in `lovia web`, open Settings → Extensions, enter the
+name from the Install column, and restart `lovia web`. Before an extension's
+first release on PyPI, enter its directory here instead, e.g.
+`https://github.com/cymoo/lovia-extensions/tree/main/weixin`.
+
+## Layout
+
+```
+<id>/                  one directory per extension; the id is its entry point's name
+  pyproject.toml       dist `lovia-<id>`, entry point in `lovia.web.extensions`
+  src/lovia_<id>/      the package (and its static/ page scripts)
+  tests/
+template/              a minimal extension to copy
+conftest.py            shared test fixtures: a real `lovia web` with a scripted model
+pyproject.toml         pytest and ruff settings for the whole repository
+```
+
+## Writing one
+
+Copy [`template/`](template/) and follow its README. The rules that matter:
+
+- **Never list `lovia`, `httpx`, `pydantic` or `fastapi` as a dependency.**
+  lovia installs an extension with `pip install --target`, which would put a
+  second copy beside it. List only what lovia lacks; if you need a newer
+  lovia, check `lovia.__version__` in the entry point and raise
+  `lovia.exceptions.UserError` with a `hint` naming the version.
+- Keep everything in `ctx.data`. Reach lovia through `ctx.api` (its HTTP API)
+  and `window.lovia` (the page), not its internals.
+- On the page, use lovia's `--lv-…` tokens, so it follows light and dark.
+
+lovia's side is documented in
+[Extending the page](https://github.com/cymoo/lovia/blob/main/docs/en/web-extensions.md).
+
+## Developing
+
+```bash
+python -m venv .venv
+.venv/bin/pip install "lovia[web] @ git+https://github.com/cymoo/lovia@main" pytest pytest-asyncio
+.venv/bin/pip install -e weixin        # the one you work on: adds its own dependencies
+.venv/bin/python -m pytest weixin      # from the repository root, one extension at a time
+uvx ruff check . && uvx ruff format --check .
+```
+
+Tests are deterministic and need no network: `conftest.py` serves a real
+`lovia web` with the extension and a scripted model. Browser tests are skipped
+without Playwright and Chromium.
+
+CI runs the tests of the extensions a change touches (all of them when a
+shared file changes), against lovia's `main`.
+
+## Releasing
+
+Bump `version` in the extension's `pyproject.toml` (and its `__version__`),
+merge, then tag the merge commit `<id>-v<version>`:
+
+```bash
+git tag weixin-v0.1.0 && git push origin weixin-v0.1.0
+```
+
+`.github/workflows/release.yml` checks the tag against the version, builds
+that directory and publishes it to PyPI with
+[trusted publishing](https://docs.pypi.org/trusted-publishers/).
+
+**The PyPI side is set up by a maintainer, once per extension:** on PyPI, add
+a (pending) trusted publisher for the project `lovia-<id>` with owner `cymoo`,
+repository `lovia-extensions`, workflow `release.yml` and environment `pypi`;
+and create the `pypi` environment in this repository's settings. Until that is
+done the release job fails at the publish step and nothing is uploaded.
+
+## License
+
+MIT

@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lovia-example"
+version = "0.1.0"
+description = "One line: what it adds to lovia web"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+# Only what lovia itself lacks. Never lovia, httpx, pydantic or fastapi:
+# `pip install --target` would put a second copy beside the extension.
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/cymoo/lovia-extensions"
+
+[project.entry-points."lovia.web.extensions"]
+example = "lovia_example:extension"  # the name is the extension's id
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+lovia_example = ["static/*"]
+
+# pytest and ruff are configured once, in the repository's pyproject.toml.

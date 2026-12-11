@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lovia-weixin"
+version = "0.1.0"
+description = "WeChat for lovia web: talk to the assistant from a WeChat chat"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+# Only what lovia itself lacks. Never lovia, httpx, pydantic or fastapi:
+# `pip install --target` would put a second copy beside the extension.
+dependencies = [
+    "cryptography>=42",  # AES-128-ECB for WeChat's media CDN
+    "segno>=1.5",        # the login QR code, drawn as SVG
+]
+
+[project.urls]
+Repository = "https://github.com/cymoo/lovia-extensions"
+
+[project.entry-points."lovia.web.extensions"]
+weixin = "lovia_weixin:extension"  # the name is the extension's id
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+lovia_weixin = ["static/*"]
+
+# pytest and ruff are configured once, in the repository's pyproject.toml.
