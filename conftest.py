@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import os
 import socket
 import sys
 from collections.abc import AsyncIterator, Callable, Iterator
@@ -42,6 +43,11 @@ _LEAKY_VARS = (
 def _isolated(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: Any) -> None:
     """No test reads the developer's ``~/.lovia`` or their API keys."""
     home = tmp_path_factory.mktemp("user-home")
+    if "PLAYWRIGHT_BROWSERS_PATH" not in os.environ:
+        # Playwright looks for its browsers under the home that is about to go.
+        real = Path.home()
+        where = {"darwin": "Library/Caches", "win32": "AppData/Local"}.get(sys.platform, ".cache")
+        monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(real / where / "ms-playwright"))
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
     for var in _LEAKY_VARS:
