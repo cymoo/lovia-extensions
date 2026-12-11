@@ -277,6 +277,30 @@ async def _session(served: Any) -> str | None:
     return status.get("session_id")
 
 
+async def test_new_keeps_the_mode_set_on_the_page(
+    served: Any, fake: FakeILink, script: list[Any], until: Any
+) -> None:
+    script += [text("one"), text("two")]
+    fake.says_text("first chat")
+    await until(lambda: fake.texts() == ["one"])
+    first = await _chat(served)
+    await _messages(served, first)
+    res = await served.client.patch(f"/api/sessions/{first}", json={"workspace_mode": "readonly"})
+    assert res.status_code == 200, res.text
+
+    fake.says_text("/new")
+    await until(lambda: len(fake.texts()) == 2)
+    fake.says_text("second chat")
+    await until(lambda: fake.texts()[-1] == "two")
+    second = await _chat(served)
+    assert second != first
+    await _messages(served, second)
+    made = (await served.client.get(f"/api/sessions/{second}")).json()
+    was = (await served.client.get(f"/api/sessions/{first}")).json()
+    assert made["workspace_mode"] == "readonly"
+    assert made["workspace_root"] == was["workspace_root"]
+
+
 async def test_new_and_stop(
     served: Any, fake: FakeILink, script: list[Any], gated: Any, until: Any
 ) -> None:
