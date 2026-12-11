@@ -374,11 +374,20 @@ async def test_a_message_during_a_run_steers_it(
     gate = gated(text("first answer"))
     script += [gate, text("answer to both")]
     fake.says("第一条")
-    await until(lambda: _live(served))
+    # Not just live: past reading its first turn's input, or the steer joins it.
+    await until(lambda: gate.reached)
     fake.says("第二条")
     await until(lambda: fake.offsets[-1] == 3 and _taken(bridges))
     gate.open()
-    await until(lambda: fake.texts() == ["first answer", "answer to both"])
+
+    async def seen() -> Any:
+        session_id = await _chat(served)
+        chat = (await served.client.get(f"/api/sessions/{session_id}")).json()
+        runs = (await served.client.get("/api/runs")).json()
+        entries = [(m["role"], m.get("content")) for m in chat.get("entries", [])]
+        return {"telegram": fake.texts(), "entries": entries, "runs": runs}
+
+    await until(lambda: fake.texts() == ["first answer", "answer to both"], describe=seen)
     session_id = await _chat(served)
     await _messages(served, session_id)
     history = await served.client.get("/api/runs/history", params={"session_id": session_id})

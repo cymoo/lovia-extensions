@@ -73,11 +73,15 @@ class Gate:
     def __init__(self, then: Any) -> None:
         self.then = then
         self._opened = asyncio.Event()
+        #: The model call is held here: its turn has read its input, so a
+        #: message steered in now is read by the next turn.
+        self.reached = False
 
     def open(self) -> None:
         self._opened.set()
 
     async def wait(self) -> None:
+        self.reached = True
         await self._opened.wait()
 
 
@@ -112,21 +116,31 @@ def script(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
 
     turns: list[Any] = []
 
+    def _titling(entries: Any) -> bool:
+        return any(getattr(e, "content", None) == TITLE_INSTRUCTIONS for e in entries)
+
     class Scripted(ScriptedProvider):
         def __init__(self) -> None:
             super().__init__([])
             self._script = turns  # shared: every agent the server builds pops it
 
         def _pop(self, input: Any) -> Any:
-            if any(getattr(e, "content", None) == TITLE_INSTRUCTIONS for e in input):
+            if _titling(input):
                 return text("A title")
             return super()._pop(input)
 
         async def stream(self, entries: Any, **kwargs: Any) -> Any:
+            if _titling(entries):
+                # A title, asked as a run ends: never held by, or unwrapping,
+                # the next run's gate.
+                async for delta in super().stream(entries, **kwargs):
+                    yield delta
+                return
             if turns and isinstance(turns[0], Gate):
                 gate = turns[0]
                 await gate.wait()
-                turns[0] = gate.then
+                if turns and turns[0] is gate:
+                    turns[0] = gate.then
             trickle = None
             if turns and isinstance(turns[0], Trickle):
                 trickle, turns[0] = turns[0], turns[0].then
@@ -312,9 +326,14 @@ Until = Callable[..., Awaitable[Any]]
 
 @pytest.fixture
 def until() -> Until:
-    """``await until(lambda: ...)``: poll until it holds, and return it."""
+    """``await until(lambda: ...)``: poll until it holds, and return it.
+    ``describe`` says what there was instead, when it never does."""
 
-    async def _until(check: Callable[[], Any], timeout: float = 10.0) -> Any:
+    async def _until(
+        check: Callable[[], Any],
+        timeout: float = 10.0,
+        describe: Callable[[], Any] | None = None,
+    ) -> Any:
         loop = asyncio.get_running_loop()
         deadline = loop.time() + timeout
         while True:
@@ -323,7 +342,12 @@ def until() -> Until:
                 found = await found
             if found:
                 return found
-            assert loop.time() < deadline, "timed out waiting"
+            if loop.time() >= deadline:
+                said = describe() if describe is not None else None
+                if asyncio.iscoroutine(said):
+                    said = await said
+                raise AssertionError(f"timed out waiting; found {said!r}" if describe else
+                                     "timed out waiting")  # fmt: skip
             await asyncio.sleep(0.02)
 
     return _until
