@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lovia-snake"
+version = "0.1.0"
+description = "Snake for lovia web: a game to play while the assistant works"
+readme = "README.md"
+license = "MIT"
+license-files = ["NOTICE"]
+requires-python = ">=3.10"
+# Nothing: the game is a page. Never lovia, httpx, pydantic or fastapi:
+# `pip install --target` would put a second copy beside the extension.
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/cymoo/lovia-extensions"
+
+[project.entry-points."lovia.web.extensions"]
+snake = "lovia_snake:extension"  # the name is the extension's id
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+lovia_snake = ["static/*"]
