@@ -1,0 +1,104 @@
+"""The extension as lovia sees it: the routes the page calls, the lifespan
+that keeps the bot polling, and a tool that sends a file back to Telegram.
+All three share one :class:`~lovia_telegram.bridge.Bridge`."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Annotated, Any
+
+import httpx
+from fastapi import APIRouter
+from lovia import Agent, RunContext, ToolError, tool
+from lovia.web.extensions import Extension, ExtensionContext
+from pydantic import BaseModel, Field
+
+from .botapi import UPLOAD_LIMIT, BotAPIError
+from .bridge import Bridge
+
+try:  # the workspace's own read rule, asked as its file tools ask it
+    from lovia.workspace.tools import path_permission
+
+    _READ: Any = path_permission("read")
+except ImportError:  # pragma: no cover - an internal of lovia's that may move
+    _READ = "allow"  # the workspace session still refuses what it denies
+
+
+class TokenIn(BaseModel):
+    token: str = Field(min_length=1, max_length=200)
+
+
+def build(ctx: ExtensionContext) -> Extension:
+    bridge = Bridge(ctx.data, ctx.api)
+    router = APIRouter()
+
+    @router.get("/status")
+    async def status() -> dict[str, Any]:
+        return bridge.status()
+
+    @router.post("/token")
+    async def set_token(body: TokenIn) -> dict[str, Any]:
+        error = await bridge.connect(body.token)
+        out = bridge.status()
+        if error:
+            out["error"] = error
+        return out
+
+    @router.post("/disconnect")
+    async def disconnect() -> dict[str, Any]:
+        await bridge.disconnect()
+        return bridge.status()
+
+    @tool(
+        description=(
+            "Send a file to the user on Telegram: an image (sent as a photo) or "
+            "any other file, with an optional caption.\n"
+            "- Only for a chat that comes from Telegram, where the user reads "
+            "your answers in the Telegram app and cannot open files on this "
+            "machine. In any other chat it fails: name the file's path in "
+            "your answer instead.\n"
+            "- path is workspace-relative or absolute, and is read with your "
+            "own file permissions."
+        ),
+        permission=_READ,
+    )
+    async def send_telegram_file(
+        ctx: RunContext[Any],
+        path: Annotated[str, "Workspace-relative or absolute path of the file to send."],
+        caption: Annotated[str, "A line of text shown with the file."] = "",
+    ) -> str:
+        chat_id = bridge.chat_of(ctx.session_id)
+        if chat_id is None:
+            raise ToolError(
+                "this chat did not come from Telegram, so there is nobody to send the file to",
+                hint="tell the user where the file is instead",
+            )
+        if ctx.workspace is None:
+            raise ToolError(
+                "this run has no workspace to read the file with",
+                hint="start lovia web with a workspace to send files",
+            )
+        file = await ctx.workspace.read_bytes(path, max_bytes=UPLOAD_LIMIT)
+        name = Path(file.path).name or "file"
+        try:
+            await bridge.send_file(chat_id, name, file.data, caption)
+        except BotAPIError as exc:
+            raise ToolError(f"Telegram did not take the file: {exc.description}") from exc
+        except httpx.HTTPError as exc:
+            raise ToolError(f"could not reach Telegram: {type(exc).__name__}") from exc
+        return f"Sent {name} to the user on Telegram."
+
+    def customize(agent: Agent[Any]) -> Agent[Any]:
+        # The assistant's background child talks to no one on Telegram.
+        if agent.name.endswith(".sub"):
+            return agent
+        return agent.clone(tools=[*agent.tools, send_telegram_file])
+
+    static = Path(__file__).parent / "static"
+    return Extension(
+        static=static,
+        scripts=["view.js"],
+        router=router,
+        lifespan=bridge.lifespan,
+        customize=customize,
+    )
