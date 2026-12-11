@@ -26,6 +26,9 @@ SAME = 0.85
 COVERS = 0.9
 #: ``complete`` ticks the best match at least this good, and clearly ahead.
 MATCH = 0.6
+#: A new to-do names the open ones at least this alike, so the assistant can
+#: tick one the same words finish ("牙医约好了" after "约牙医").
+RELATED = 0.5
 
 
 class Todo(BaseModel):
@@ -147,6 +150,16 @@ class Store:
             self._data.chats.setdefault(session_id, Chat())
         self._save()
         return todo, True
+
+    def related(self, todo: Todo) -> list[Todo]:
+        """The other open to-dos that share much of ``todo``'s words, likest first."""
+        scored = [
+            (max(likeness(t.text, todo.text), cover(t.text, todo.text)), t)
+            for t in self.open()
+            if t.id != todo.id
+        ]
+        scored.sort(key=lambda pair: pair[0], reverse=True)
+        return [t for score, t in scored if score >= RELATED][:3]
 
     def add(self, text: str, due: date | None = None) -> Todo:
         """One the user typed in: taken as it is, never merged."""

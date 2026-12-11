@@ -49,6 +49,16 @@ def test_complete_by_id_by_words_or_asks_which(tmp_path: Path) -> None:
     assert isinstance(by_id, Todo) and by_id.done_at is not None
 
 
+def test_related_names_the_open_todos_sharing_its_words(tmp_path: Path) -> None:
+    store = Store(tmp_path / "todos.json")
+    book, _ = store.note("约牙医")
+    store.note("给猫买猫粮")
+    visit, _ = store.note("去看牙医（周四下午三点）")
+    assert store.related(visit) == [book]
+    store.edit(book.id, done=True)
+    assert store.related(visit) == []
+
+
 def test_complete_by_a_word_the_todo_holds(tmp_path: Path) -> None:
     store = Store(tmp_path / "todos.json")
     call, _ = store.note("给房东打电话，说热水器坏了的事")
