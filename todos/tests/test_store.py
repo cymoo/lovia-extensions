@@ -1,0 +1,72 @@
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+
+from lovia_todos.store import Store, Todo
+
+
+def test_a_repeat_is_the_same_todo_and_lends_it_a_date(tmp_path: Path) -> None:
+    store = Store(tmp_path / "todos.json")
+    first, new = store.note(
+        "给王总回电话", session_id="s1", run_id="r1", quote="提醒我给王总回电话"
+    )
+    assert new and first.by == "assistant" and first.session_id == "s1"
+    again, new = store.note("明天给王总回电话。", due=date(2026, 12, 12))
+    assert not new and again.id == first.id
+    assert again.due == date(2026, 12, 12)
+    assert store.note("交季度报告")[1]  # alike in a word, not the same intent
+    assert len(store.open()) == 2
+
+
+def test_a_done_todo_said_again_is_new(tmp_path: Path) -> None:
+    store = Store(tmp_path / "todos.json")
+    todo, _ = store.note("Renew my passport")
+    store.edit(todo.id, done=True)
+    assert store.note("renew my passport")[1]
+
+
+def test_complete_by_id_by_words_or_asks_which(tmp_path: Path) -> None:
+    store = Store(tmp_path / "todos.json")
+    call, _ = store.note("给王总回电话")
+    store.note("给李总发邮件")
+    store.note("给李总回电话")
+    done = store.complete("给王总回电话")
+    assert isinstance(done, Todo) and done.id == call.id and done.done_by == "assistant"
+    which = store.complete("李总")
+    assert isinstance(which, list) and {t.text for t in which} == {"给李总发邮件", "给李总回电话"}
+    assert store.complete("买菜") == []
+    by_id = store.complete(which[0].id)
+    assert isinstance(by_id, Todo) and by_id.done_at is not None
+
+
+def test_edits_persist_and_undoing_done_clears_it(tmp_path: Path) -> None:
+    path = tmp_path / "todos.json"
+    store = Store(path)
+    todo = store.add("读完《置身事内》")
+    assert todo.by == "you"
+    store.edit(todo.id, text="读完《置身事内》第三章", due=date(2026, 12, 20), done=True)
+    store.edit(todo.id, done=False)
+    again = Store(path).get(todo.id)
+    assert again is not None
+    assert again.text == "读完《置身事内》第三章" and again.due == date(2026, 12, 20)
+    assert again.done_at is None and again.done_by is None
+    store.edit(todo.id, due=None)
+    assert Store(path).get(todo.id).due is None  # type: ignore[union-attr]
+    assert store.edit("nope", text="x") is None
+    assert store.remove(todo.id) and not store.remove(todo.id)
+
+
+def test_chats_learn_titles_and_go(tmp_path: Path) -> None:
+    store = Store(tmp_path / "todos.json")
+    store.note("a", session_id="s1")
+    store.note("b", session_id="s2")
+    assert store.unknown_chats() == ["s1", "s2"]
+    store.retitle("s1", "预算")
+    store.retitle("elsewhere", "not one of ours")
+    assert store.chat("elsewhere") is None
+    store.chats_gone(["s2"])
+    assert store.unknown_chats() == []
+    store.chats_gone(None)
+    assert store.chat("s1").gone  # type: ignore[union-attr]
+    assert len(store.open()) == 2  # the to-dos stay

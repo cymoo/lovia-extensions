@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lovia-todos"
+version = "0.1.0"
+description = "To-dos for lovia web: what you said you would do, from every chat, on one page"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+# Nothing: never lovia, httpx, pydantic or fastapi. `pip install --target`
+# would put a second copy beside the extension.
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/cymoo/lovia-extensions"
+
+[project.entry-points."lovia.web.extensions"]
+todos = "lovia_todos:extension"  # the name is the extension's id
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+lovia_todos = ["static/*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--import-mode=importlib"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["lovia_todos"]
