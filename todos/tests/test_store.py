@@ -19,6 +19,15 @@ def test_a_repeat_is_the_same_todo_and_lends_it_a_date(tmp_path: Path) -> None:
     assert len(store.open()) == 2
 
 
+def test_a_shorter_wording_repeats_unless_the_days_differ(tmp_path: Path) -> None:
+    store = Store(tmp_path / "todos.json")
+    first, _ = store.note("交今年的报销单（财务月底关账）", due=date(2026, 12, 31))
+    again, new = store.note("交报销单", due=date(2026, 12, 31))
+    assert not new and again.id == first.id
+    assert store.note("交报销单", due=date(2027, 1, 31))[1]
+    assert store.note("交报告")[1]  # too short to judge by what it holds
+
+
 def test_a_done_todo_said_again_is_new(tmp_path: Path) -> None:
     store = Store(tmp_path / "todos.json")
     todo, _ = store.note("Renew my passport")
@@ -38,6 +47,14 @@ def test_complete_by_id_by_words_or_asks_which(tmp_path: Path) -> None:
     assert store.complete("买菜") == []
     by_id = store.complete(which[0].id)
     assert isinstance(by_id, Todo) and by_id.done_at is not None
+
+
+def test_complete_by_a_word_the_todo_holds(tmp_path: Path) -> None:
+    store = Store(tmp_path / "todos.json")
+    call, _ = store.note("给房东打电话，说热水器坏了的事")
+    store.note("给猫买猫粮")
+    done = store.complete("房东")
+    assert isinstance(done, Todo) and done.id == call.id
 
 
 def test_edits_persist_and_undoing_done_clears_it(tmp_path: Path) -> None:
