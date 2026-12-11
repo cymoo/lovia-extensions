@@ -6,11 +6,10 @@ from pathlib import Path
 from typing import Any
 
 import lovia
+import lovia_snake
 import pytest
 from fastapi.testclient import TestClient
 from lovia.exceptions import UserError
-
-import lovia_snake
 
 STATIC = Path(lovia_snake.__file__).parent / "static"
 
