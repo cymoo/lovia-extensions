@@ -1,12 +1,15 @@
 """The extension as lovia sees it: the routes the page calls, the lifespan
-that keeps the connection, and a tool that sends a file back to WeChat. All
-three share one :class:`~lovia_weixin.bridge.Bridge`."""
+that keeps the connection, and, in a chat that comes from WeChat, a note
+saying so and a tool that sends a file back. All share one
+:class:`~lovia_weixin.bridge.Bridge`."""
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter
 from lovia import Agent, RunContext, ToolError, tool
+from lovia.plugins import PluginInstance
 from lovia.web.extensions import Extension, ExtensionContext
 from lovia.workspace.tools import path_permission
 from pydantic import BaseModel, Field
@@ -16,6 +19,13 @@ from .ilink import ILinkError
 
 #: What a file sent to WeChat may weigh.
 FILE_MAX_BYTES = 100 * 1024 * 1024
+
+INSTRUCTIONS = """\
+## This chat is on WeChat
+The user reads your answers in WeChat (微信) on their phone, as plain text: \
+keep them short, and use no tables or headings. They cannot open files on \
+this machine: to give them a file, send it with `send_weixin_file` rather \
+than pasting what is in it."""
 
 
 class Pin(BaseModel):
@@ -53,13 +63,8 @@ def build(ctx: ExtensionContext) -> Extension:
     @tool(
         description=(
             "Send a file to the user on WeChat (微信): an image, a video or any "
-            "other file, with an optional caption.\n"
-            "- Only for a chat that comes from WeChat, where the user reads "
-            "your answers in the WeChat app and cannot open files on this "
-            "machine. In any other chat it fails: name the file's path in "
-            "your answer instead.\n"
-            "- path is workspace-relative or absolute, and is read with your "
-            "own file permissions."
+            "other file, with an optional caption. path is workspace-relative "
+            "or absolute, and is read with your own file permissions."
         ),
         permission=path_permission("read"),
     )
@@ -87,11 +92,20 @@ def build(ctx: ExtensionContext) -> Extension:
             raise ToolError(f"WeChat did not take the file: {exc}") from exc
         return f"Sent {name} to the user on WeChat."
 
+    @dataclass(frozen=True)
+    class OnWeixin:
+        """The note and the tool, in a chat that comes from WeChat only: a
+        page's chat, or a task's, sees neither."""
+
+        name: str = "weixin"
+
+        async def setup(self, ctx: RunContext[Any]) -> PluginInstance:
+            if bridge.peer_of(ctx.session_id) is None:
+                return PluginInstance()
+            return PluginInstance(tools=[send_weixin_file], instructions=INSTRUCTIONS)
+
     def customize(agent: Agent[Any]) -> Agent[Any]:
-        # The assistant's background child talks to no one on WeChat.
-        if agent.name.endswith(".sub"):
-            return agent
-        return agent.clone(tools=[*agent.tools, send_weixin_file])
+        return agent.clone(plugins=[*agent.plugins, OnWeixin()])
 
     static = Path(__file__).parent / "static"
     return Extension(
