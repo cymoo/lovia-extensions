@@ -27,8 +27,8 @@ use them:
 - `note_todo(text, due?, quote?)` adds a to-do. It records the chat, the run,
   and the words it came from: the quote the model gives, or else your latest
   message. A to-do much like one still open is not added twice; a date it
-  lacked is filled in. A new one comes back with the open to-dos that share
-  its words, so "the dentist is booked" both adds the visit and ticks off
+  lacked is filled in. Either way the model is also shown the other open
+  to-dos that share its words, so "the dentist is booked" both adds the visit and ticks off
   "book the dentist", even when that was said in another chat.
 - `complete_todo(match)` ticks off an open one when you say it is done. It
   matches by the to-do's words or its id, and when several could be meant it

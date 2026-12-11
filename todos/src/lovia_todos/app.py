@@ -84,15 +84,14 @@ def capture_tools(store: Store) -> list[Any]:
         todo, new = store.note(
             text, due=day, session_id=ctx.session_id, run_id=ctx.run_id, quote=words
         )
-        if not new:
-            return f"Already on the user's to-do list: {todo.text}{_when(todo.due)}."
-        added = f"Added to the user's to-do list: {todo.text}{_when(todo.due)}."
+        head = "Added to" if new else "Already on"
+        said = f"{head} the user's to-do list: {todo.text}{_when(todo.due)}."
         near = store.related(todo)
         if not near:
-            return added
+            return said
         lines = "\n".join(f"[{t.id}] {t.text}{_when(t.due)}" for t in near)
         return (
-            f"{added}\nAlso open, from earlier:\n{lines}\n"
+            f"{said}\nAlso open, from earlier:\n{lines}\n"
             "If what the user said finishes one of these, call complete_todo with its id."
         )
 

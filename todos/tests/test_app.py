@@ -106,6 +106,17 @@ async def test_a_new_todo_names_the_open_ones_it_may_finish(lovia_web: Any, scri
     assert {t["text"] for t in listing["open"]} == {"去看牙医", "给猫买猫粮"}
 
 
+async def test_a_repeated_todo_names_them_too(lovia_web: Any, script: Any) -> None:
+    served = await lovia_web()
+    book = (await served.client.post("/ext/todos/items", json={"text": "约牙医"})).json()
+    await served.client.post("/ext/todos/items", json={"text": "去看牙医"})
+    script.extend([call("note_todo", {"text": "去看牙医"}), text("已经在待办里了。")])
+    await _chat(served, "牙医约好了。")
+
+    [noted] = _tool_results(script.seen)
+    assert "Already on" in noted and f"[{book['id']}] 约牙医" in noted
+
+
 async def test_the_page_adds_edits_ticks_and_removes(lovia_web: Any, script: Any) -> None:
     served = await lovia_web()
     c = served.client
