@@ -16,6 +16,7 @@ only ones you trust.
 | [weixin](weixin/) | Talk to the assistant from WeChat (ClawBot / iLink): text, voice, images and files in; answers, approvals and files out | `lovia-weixin` | Beta; not yet tried against WeChat's servers |
 | [snake](snake/) | Snake to play while the assistant works; pauses and tells you when a run finishes. Ported from Pi's example | `lovia-snake` | Beta |
 | [todos](todos/) | One page for the things you said you'd do, in any chat: the assistant notes them as you talk; tick, edit, add, and jump back to where you said it | `lovia-todos` | Beta |
+| [telegram](telegram/) | Talk to the assistant from Telegram through your own bot: streamed answers, approval buttons, images, files and voice both ways | `lovia-telegram` | Beta; not yet tried against Telegram's servers |
 
 **To install one:** in `lovia web`, open Settings → Extensions, enter the
 name from the Install column, and restart `lovia web`. Before an extension's
