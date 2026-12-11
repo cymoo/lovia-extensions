@@ -14,6 +14,7 @@ only ones you trust.
 | Extension | What it does | Install | Status |
 | --- | --- | --- | --- |
 | [weixin](weixin/) | Talk to the assistant from WeChat (ClawBot / iLink): text, voice, images and files in; answers, approvals and files out | `lovia-weixin` | Beta; not yet tried against WeChat's servers |
+| [snake](snake/) | Snake to play while the assistant works; pauses and tells you when a run finishes. Ported from Pi's example | `lovia-snake` | Beta |
 
 **To install one:** in `lovia web`, open Settings → Extensions, enter the
 name from the Install column, and restart `lovia web`. Before an extension's
