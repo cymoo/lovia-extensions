@@ -1,0 +1,405 @@
+/* The Todos page and its tool cards. Every colour, radius and timing is one
+   of lovia's public --lv- tokens, so light, dark and a deployer's theme all
+   hold. */
+
+.todos {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 8px 4px 64px;
+}
+.todos-head h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--lv-ink);
+}
+.todos-head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--lv-muted);
+}
+
+/* -- adding -- */
+.todos-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 6px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius);
+  background: var(--lv-surface);
+  transition: border-color var(--lv-t-fast), box-shadow var(--lv-t-fast);
+}
+.todos-add:focus-within {
+  border-color: var(--lv-border-strong);
+  box-shadow: var(--lv-shadow-xs);
+}
+.todos-add > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--lv-muted-2);
+}
+.todos-add input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--lv-ink);
+  font-size: 14px;
+}
+.todos-add input::placeholder {
+  color: var(--lv-muted-2);
+}
+.todos-date {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.todos-date-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: var(--lv-radius-sm);
+  background: none;
+  font-size: 12.5px;
+  color: var(--lv-muted);
+  white-space: nowrap;
+}
+.todos-date-btn:hover {
+  background: var(--lv-surface-2);
+  color: var(--lv-ink);
+}
+.todos-date-btn svg {
+  width: 14px;
+  height: 14px;
+  color: var(--lv-muted-2);
+}
+.todos-date-btn.set {
+  color: var(--lv-ink-2);
+}
+/* The native picker, opened by the button over it. */
+.todos-date input[type="date"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* -- groups -- */
+.todos-group {
+  margin-top: 18px;
+}
+.todos-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 2px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lv-muted);
+}
+.todos-group-head .n {
+  font-weight: 500;
+  color: var(--lv-muted-2);
+  font-variant-numeric: tabular-nums;
+}
+summary.todos-group-head {
+  width: fit-content;
+  padding: 2px 8px 2px 6px;
+  border-radius: var(--lv-radius-sm);
+  list-style: none;
+  cursor: pointer;
+}
+summary.todos-group-head::-webkit-details-marker {
+  display: none;
+}
+summary.todos-group-head:hover {
+  color: var(--lv-ink);
+}
+summary.todos-group-head svg {
+  width: 14px;
+  height: 14px;
+  transition: transform var(--lv-t-fast);
+}
+details[open] > summary.todos-group-head svg {
+  transform: rotate(90deg);
+}
+.todos-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.todos-more {
+  padding: 6px 10px 0 38px;
+  font-size: 12.5px;
+  color: var(--lv-muted-2);
+}
+
+/* -- a row -- */
+.todos-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: start;
+  padding: 8px 10px;
+  border-radius: var(--lv-radius);
+  cursor: pointer;
+  transition: background var(--lv-t-fast);
+}
+.todos-row:hover,
+.todos-row:focus-within {
+  background: var(--lv-surface-2);
+}
+.todos-row:focus-visible {
+  outline: 2px solid var(--lv-muted);
+  outline-offset: -2px;
+}
+.todos-check {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  padding: 0;
+  border: 1.5px solid var(--lv-border-strong);
+  border-radius: 50%;
+  background: none;
+  color: var(--lv-bg);
+  transition: border-color var(--lv-t-fast), background var(--lv-t-fast);
+}
+.todos-check:hover {
+  border-color: var(--lv-muted);
+}
+.todos-check svg {
+  width: 12px;
+  height: 12px;
+}
+.todos-row.done .todos-check {
+  border-color: var(--lv-muted-2);
+  background: var(--lv-muted-2);
+}
+.todos-main {
+  min-width: 0;
+}
+.todos-text {
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--lv-ink);
+  overflow-wrap: anywhere;
+}
+.todos-row.done .todos-text {
+  color: var(--lv-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--lv-muted-2);
+}
+.todos-due {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: var(--lv-radius-xs);
+  background: var(--lv-surface-2);
+  font-size: 12px;
+  line-height: 19px;
+  vertical-align: 1px;
+  color: var(--lv-muted);
+  white-space: nowrap;
+}
+.todos-row:hover .todos-due,
+.todos-row:focus-within .todos-due {
+  background: var(--lv-surface-3);
+}
+.todos-due.late {
+  background: var(--lv-danger-soft);
+  color: var(--lv-danger);
+}
+.todos-src {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 1px;
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--lv-muted-2);
+  white-space: nowrap;
+}
+.todos-src svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.todos-src-chat {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--lv-ink-2);
+}
+.todos-row:hover .todos-src-chat {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.todos-src-quote {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.todos-src-age {
+  flex: none;
+}
+.todos-src-none {
+  font-style: italic;
+}
+.todos-actions {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--lv-t-fast);
+}
+.todos-row:hover .todos-actions,
+.todos-row:focus-within .todos-actions {
+  opacity: 1;
+}
+.todos-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lv-radius-sm);
+  background: none;
+  color: var(--lv-muted);
+}
+.todos-icon:hover {
+  background: var(--lv-surface-3);
+  color: var(--lv-ink);
+}
+.todos-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* -- editing in place -- */
+.todos-row.editing {
+  background: var(--lv-surface);
+  box-shadow: inset 0 0 0 1px var(--lv-border-strong);
+  cursor: default;
+}
+.todos-edit {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.todos-edit input[type="text"] {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--lv-ink);
+}
+.todos-edit-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.todos-edit-bar .sp {
+  flex: 1;
+}
+.todos-btn {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--lv-radius-sm);
+  background: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lv-muted);
+}
+.todos-btn:hover {
+  background: var(--lv-surface-2);
+  color: var(--lv-ink);
+}
+.todos-btn.primary {
+  background: var(--lv-ink);
+  color: var(--lv-bg);
+}
+.todos-btn.primary:hover {
+  opacity: 0.92;
+}
+.todos-btn.danger {
+  font-weight: 500;
+  color: var(--lv-danger);
+}
+.todos-btn.danger:hover {
+  background: var(--lv-danger-soft);
+}
+
+/* -- nothing yet -- */
+.todos-empty {
+  max-width: 420px;
+  margin: 64px auto 0;
+  text-align: center;
+  color: var(--lv-muted);
+}
+.todos-empty-ring {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  background: var(--lv-surface-2);
+}
+.todos-empty-ring svg {
+  width: 22px;
+  height: 22px;
+}
+.todos-empty h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--lv-ink);
+}
+.todos-empty p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.75;
+}
+.todos-empty-say {
+  display: grid;
+  gap: 6px;
+  max-width: 320px;
+  margin: 16px auto 0;
+}
+.todos-empty-say span {
+  justify-self: end;
+  padding: 6px 12px;
+  border: 1px solid var(--lv-user-border);
+  border-radius: 14px;
+  background: var(--lv-user-surface);
+  font-size: 13.5px;
+  color: var(--lv-ink-2);
+}
+
+/* -- the tool cards' body: one link to the page -- */
+.todos-card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--lv-accent-text);
+  text-decoration: none;
+}
+.todos-card-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
