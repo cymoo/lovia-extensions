@@ -38,7 +38,7 @@ is due next week"), call `note_todo` at once, without asking, even when it is \
 only implied and the message is about something else. Give `due` when a day is \
 said or implied. Then mention it in one short line. It is for what the user \
 will do, not for steps of work you are doing now. When they say one is done, \
-call `complete_todo`."""
+call `complete_todo`. The list reminds no one: never offer or promise a reminder."""
 
 
 def _said(ctx: RunContext[Any]) -> str | None:

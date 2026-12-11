@@ -22,6 +22,8 @@ Who = Literal["assistant", "you"]
 
 #: Two open to-dos this alike are one: the same intent said twice.
 SAME = 0.85
+#: ... or when one wording holds this much of the other (see ``repeats``).
+COVERS = 0.9
 #: ``complete`` ticks the best match at least this good, and clearly ahead.
 MATCH = 0.6
 
@@ -60,6 +62,27 @@ def likeness(a: str, b: str) -> float:
     if not a or not b:
         return 0.0
     return SequenceMatcher(None, a, b).ratio()
+
+
+def cover(a: str, b: str) -> float:
+    """How much of the shorter wording the longer holds, in order: 1.0 when
+    one is the other with words left out ("交报销单", "交今年的报销单")."""
+    a, b = normalized(a), normalized(b)
+    if min(len(a), len(b)) < 2:
+        return 0.0
+    blocks = SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks()
+    return sum(block.size for block in blocks) / min(len(a), len(b))
+
+
+def repeats(todo: Todo, text: str, due: date | None) -> bool:
+    """Whether ``text`` says ``todo`` again: nearly the same words, or one
+    wording held in the other when neither is tiny and their days agree."""
+    if likeness(todo.text, text) >= SAME:
+        return True
+    if due is not None and todo.due is not None and due != todo.due:
+        return False
+    short = min(len(normalized(todo.text)), len(normalized(text)))
+    return short >= 4 and cover(todo.text, text) >= COVERS
 
 
 class Store:
@@ -103,8 +126,8 @@ class Store:
     ) -> tuple[Todo, bool]:
         """The assistant heard a to-do: the new one and ``True``, or the open
         one it repeats and ``False`` (given a date it lacked)."""
-        same = max(self.open(), key=lambda t: likeness(t.text, text), default=None)
-        if same is not None and likeness(same.text, text) >= SAME:
+        same = next((t for t in self.open() if repeats(t, text, due)), None)
+        if same is not None:
             if due is not None and same.due is None:
                 same.due = due
                 self._save()
@@ -181,7 +204,7 @@ class Store:
             self._save()
             return found
         ranked = sorted(
-            ((likeness(t.text, match), t) for t in self.open()),
+            ((max(likeness(t.text, match), cover(t.text, match)), t) for t in self.open()),
             key=lambda pair: pair[0],
             reverse=True,
         )
