@@ -13,6 +13,7 @@
 | --- | --- | --- | --- |
 | [weixin](weixin/README-zh.md) | 在微信里和助手聊天（ClawBot / iLink）：收文字、语音、图片、文件；发回答、审批、文件 | `lovia-weixin` | Beta；尚未对着微信真实服务器跑过 |
 | [snake](snake/README-zh.md) | 等助手干活时玩的贪吃蛇；一轮跑完会暂停并提醒你。移植自 Pi 的示例 | `lovia-snake` | Beta |
+| [todos](todos/README-zh.md) | 一页看全你在各个对话里说过要做的事：助手边聊边记；可勾掉、改、手动加，点一下回到说这话的地方 | `lovia-todos` | Beta |
 
 **安装：** 在 `lovia web` 里打开 设置 → 扩展，填「安装」一栏的名字，然后重启
 `lovia web`。扩展首次发布到 PyPI 之前，改填它在本仓库的目录，例如
