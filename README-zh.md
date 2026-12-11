@@ -1,0 +1,81 @@
+# lovia-extensions
+
+[English](README.md)
+
+[lovia web](https://github.com/cymoo/lovia) 的官方扩展。扩展是一个 Python 包，
+可以加页面、给助手加工具，或者接入一个聊天应用。扩展在 lovia 里还是 **beta**，可能会变。
+
+扩展以 lovia 自身的身份运行，lovia 能碰到的它都能碰到：只装你信任的。
+
+## 目录
+
+| 扩展 | 做什么 | 安装 | 状态 |
+| --- | --- | --- | --- |
+| [weixin](weixin/README-zh.md) | 在微信里和助手聊天（ClawBot / iLink）：收文字、语音、图片、文件；发回答、审批、文件 | `lovia-weixin` | Beta；尚未对着微信真实服务器跑过 |
+
+**安装：** 在 `lovia web` 里打开 设置 → 扩展，填「安装」一栏的名字，然后重启
+`lovia web`。扩展首次发布到 PyPI 之前，改填它在本仓库的目录，例如
+`https://github.com/cymoo/lovia-extensions/tree/main/weixin`。
+
+## 结构
+
+```
+<id>/                  每个扩展一个目录；id 就是它 entry point 的名字
+  pyproject.toml       发行名 `lovia-<id>`，entry point 在 `lovia.web.extensions` 组
+  src/lovia_<id>/      包本身（以及 static/ 里的页面脚本）
+  tests/
+template/              可以直接复制的最小扩展
+conftest.py            共用的测试 fixture：一个真的 `lovia web` 加脚本化的模型
+pyproject.toml         整个仓库的 pytest 和 ruff 配置
+```
+
+## 写一个
+
+复制 [`template/`](template/)，照它的 README 做。要紧的几条：
+
+- **不要把 `lovia`、`httpx`、`pydantic`、`fastapi` 列为依赖。** lovia 用
+  `pip install --target` 装扩展，列了就会在旁边多装一份。只列 lovia 没有的；
+  需要更新的 lovia 时，在 entry point 里检查 `lovia.__version__`，抛
+  `lovia.exceptions.UserError`，在 `hint` 里写明需要的版本。
+- 数据都放在 `ctx.data`。通过 `ctx.api`（lovia 的 HTTP API）和 `window.lovia`
+  （页面）使用 lovia，不要碰它的内部。
+- 页面用 lovia 的 `--lv-…` 变量，这样明暗主题都跟得上。
+
+lovia 一侧的文档见
+[扩展页面](https://github.com/cymoo/lovia/blob/main/docs/zh/web-extensions.md)。
+
+## 开发
+
+```bash
+python -m venv .venv
+.venv/bin/pip install "lovia[web] @ git+https://github.com/cymoo/lovia@main" pytest pytest-asyncio
+.venv/bin/pip install -e weixin        # 你要改的那个：装上它自己的依赖
+.venv/bin/python -m pytest weixin      # 在仓库根目录，一次跑一个扩展
+uvx ruff check . && uvx ruff format --check .
+```
+
+测试是确定性的，不联网：`conftest.py` 起一个真的 `lovia web`，带上扩展和脚本化的模型。
+没有 Playwright 和 Chromium 时浏览器测试会跳过。
+
+CI 只跑改动涉及的扩展的测试（改了共用文件就全跑），对着 lovia 的 `main`。
+
+## 发布
+
+改扩展 `pyproject.toml` 里的 `version`（和它的 `__version__`），合并，
+然后给合并提交打标签 `<id>-v<version>`：
+
+```bash
+git tag weixin-v0.1.0 && git push origin weixin-v0.1.0
+```
+
+`.github/workflows/release.yml` 会核对标签和版本号，构建那个目录，用
+[trusted publishing](https://docs.pypi.org/trusted-publishers/) 发布到 PyPI。
+
+**PyPI 一侧由维护者配置，每个扩展一次：** 在 PyPI 上为项目 `lovia-<id>` 添加
+（pending）trusted publisher：owner `cymoo`，仓库 `lovia-extensions`，workflow
+`release.yml`，environment `pypi`；并在本仓库设置里创建 `pypi` 环境。
+配好之前，发布任务会在上传那一步失败，不会传上去任何东西。
+
+## 许可
+
+MIT

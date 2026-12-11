@@ -40,9 +40,8 @@ async def _open(browser: Any, url: str, scheme: str, locale: str = "zh-CN") -> A
 
 
 async def _shot(page: Any, name: str) -> None:
-    if folder := os.environ.get("WEIXIN_SHOTS"):
-        Path(folder).mkdir(parents=True, exist_ok=True)
-        await page.screenshot(path=str(Path(folder) / f"{name}.png"))
+    if folder := os.environ.get("WEIXIN_SHOTS"):  # Playwright makes the folder
+        await page.screenshot(path=os.path.join(folder, f"{name}.png"))
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])

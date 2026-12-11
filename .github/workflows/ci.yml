@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uvx ruff check .
+      - run: uvx ruff format --check .
+
+  # Which extensions to test: the ones the change touches, or every one when
+  # a shared file (conftest.py, pyproject.toml, a workflow) changed.
+  changed:
+    runs-on: ubuntu-latest
+    outputs:
+      dirs: ${{ steps.pick.outputs.dirs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: pick
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          all=$(ls -d */ | tr -d / | while read -r d; do [ -f "$d/pyproject.toml" ] && echo "$d"; done)
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            picked=$all   # a first push, or a base that is gone: test everything
+          else
+            files=$(git diff --name-only "$BASE" HEAD)
+            if echo "$files" | grep -v '\.md$' | grep -qvE "^($(echo $all | tr ' ' '|'))/"; then
+              picked=$all
+            else
+              picked=$(echo "$files" | grep -v '\.md$' | cut -d/ -f1 | sort -u | grep -Fx "$all" || true)
+            fi
+          fi
+          echo "dirs=$(echo $picked | jq -Rc 'split(" ") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: changed
+    if: needs.changed.outputs.dirs != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJSON(needs.changed.outputs.dirs) }}
+        python-version: ["3.10", "3.12"]
+        # Add `lovia[web]` (the latest PyPI release) here once a release has
+        # extensions: an extension must work on both.
+        lovia: ["lovia[web] @ git+https://github.com/cymoo/lovia@main"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install lovia, then the extension
+        run: |
+          uv venv
+          uv pip install "${{ matrix.lovia }}" pytest pytest-asyncio
+          uv pip install -e "${{ matrix.dir }}"
+      - name: Test
+        run: .venv/bin/python -m pytest "${{ matrix.dir }}"
+
+  # One name to require in branch protection, whatever the matrix was.
+  tests:
+    needs: [lint, test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          [ "${{ needs.lint.result }}" = success ] || exit 1
+          case "${{ needs.test.result }}" in success|skipped) ;; *) exit 1 ;; esac

@@ -1,0 +1,58 @@
+name: Release
+
+# Tag `<id>-v<version>` (e.g. `weixin-v0.1.0`) publishes the extension in
+# `<id>/` to PyPI. PyPI trusts this workflow per project: see "Releasing" in
+# the README for the one-time setup.
+on:
+  push:
+    tags: ["*-v[0-9]*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      dir: ${{ steps.which.outputs.dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - id: which
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          dir=${TAG%-v*}
+          version=${TAG##*-v}
+          [ -f "$dir/pyproject.toml" ] || { echo "::error::no extension in '$dir/'"; exit 1; }
+          [ "$dir" != template ] || { echo "::error::the template is not released"; exit 1; }
+          declared=$(python -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["project"]["version"])' "$dir/pyproject.toml")
+          [ "$declared" = "$version" ] || { echo "::error::tag says $version, $dir/pyproject.toml says $declared"; exit 1; }
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+      - name: Test what is being released
+        run: |
+          uv venv
+          uv pip install "lovia[web] @ git+https://github.com/cymoo/lovia@main" pytest pytest-asyncio
+          uv pip install -e "${{ steps.which.outputs.dir }}"
+          .venv/bin/python -m pytest "${{ steps.which.outputs.dir }}"
+      - name: Build
+        run: uv build "${{ steps.which.outputs.dir }}" --out-dir dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write # trusted publishing: no token is stored
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
