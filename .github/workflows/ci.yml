@@ -61,9 +61,9 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: ${{ matrix.python-version }}
+      # setup-uv with a python-version makes and activates .venv itself.
       - name: Install lovia, then the extension
         run: |
-          uv venv
           uv pip install "${{ matrix.lovia }}" pytest pytest-asyncio
           uv pip install -e "${{ matrix.dir }}"
       - name: Test

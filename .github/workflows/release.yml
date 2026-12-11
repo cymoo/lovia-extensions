@@ -33,7 +33,6 @@ jobs:
           echo "dir=$dir" >> "$GITHUB_OUTPUT"
       - name: Test what is being released
         run: |
-          uv venv
           uv pip install "lovia[web] @ git+https://github.com/cymoo/lovia@main" pytest pytest-asyncio
           uv pip install -e "${{ steps.which.outputs.dir }}"
           .venv/bin/python -m pytest "${{ steps.which.outputs.dir }}"
