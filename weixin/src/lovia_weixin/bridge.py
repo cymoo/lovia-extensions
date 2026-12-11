@@ -674,6 +674,8 @@ class Bridge:
             # The run ended as the message came: let its answer out first.
             with suppress(asyncio.TimeoutError):
                 await asyncio.wait_for(asyncio.shield(follower), 10)
+        # Read by lovia only when this message makes the chat; ignored after.
+        body.update(self.store.state.carried.get(peer.id, {}))
         self._follow(peer, session_id, "/api/chat/stream", json=body)
 
     def _follow(self, peer: _Peer, session_id: str, path: str, **request: Any) -> None:
@@ -857,7 +859,26 @@ class Bridge:
             peer.follower.cancel()
             peer.follower = None
         peer.pending = None
-        self.store.state.chats[peer.id] = uuid.uuid4().hex
+        state = self.store.state
+        old = state.chats.get(peer.id)
+        # The new chat works where the old one did, as freely: a mode set on
+        # the page once holds for every WeChat chat after it.
+        settings: dict[str, str] = {}
+        if old is not None:
+            with suppress(httpx.HTTPError, ValueError):
+                res = await self.api.get(f"/api/sessions/{old}")
+                if res.status_code < 400:
+                    found = res.json()
+                    settings = {
+                        key: found[key]
+                        for key in ("workspace_mode", "workspace_root")
+                        if found.get(key)
+                    }
+        state.chats[peer.id] = uuid.uuid4().hex
+        if settings:
+            state.carried[peer.id] = settings
+        else:
+            state.carried.pop(peer.id, None)
         self.store.save()
         await self._say(peer, "已开新对话。")
 

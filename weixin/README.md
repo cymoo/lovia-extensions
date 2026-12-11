@@ -34,7 +34,7 @@ The assistant's answer comes back as plain text.
 
 | Send | Does |
 | --- | --- |
-| `/new` | Starts a new chat |
+| `/new` | Starts a new chat, in the same permission mode and folder as the last one |
 | `/stop` | Stops the answer |
 | `/help` | Lists these |
 

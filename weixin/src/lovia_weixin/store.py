@@ -29,6 +29,9 @@ class State:
     cursor: str = ""
     #: WeChat peer → the lovia chat it talks in.
     chats: dict[str, str] = field(default_factory=dict)
+    #: WeChat peer → the ``workspace_mode``/``workspace_root`` its chat was
+    #: made with: those of the chat before it, kept across ``/new``.
+    carried: dict[str, dict[str, str]] = field(default_factory=dict)
     #: WeChat peer → the ``context_token`` of its latest message.
     context_tokens: dict[str, str] = field(default_factory=dict)
     last_message_at: float | None = None
