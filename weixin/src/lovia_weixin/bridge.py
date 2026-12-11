@@ -187,6 +187,9 @@ class Bridge:
         self._poller: asyncio.Task[None] | None = None
         self._peers: dict[str, _Peer] = {}
         self._tasks: set[asyncio.Task[Any]] = set()
+        #: Whether lovia's lifecycle events are being read (not yet in the
+        #: first moments after a start: the server listens after the lifespan).
+        self.watching = False
 
     # ------------------------------------------------------------ lifecycle -
 
@@ -219,6 +222,7 @@ class Bridge:
         while True:
             try:
                 async with self.api.stream("GET", "/api/events") as res:
+                    self.watching = res.status_code < 400
                     async for event, data in _sse(res):
                         if event != "run_started" or data.get("source") == "user":
                             continue
@@ -231,6 +235,7 @@ class Bridge:
                             self._reconnect(peer, session_id)
             except httpx.HTTPError as exc:
                 log.debug("lost lovia's events: %s", type(exc).__name__)
+            self.watching = False
             await asyncio.sleep(self.retry_delay)
 
     def _spawn(self, coro: Coroutine[Any, Any, None]) -> asyncio.Task[None]:
@@ -839,7 +844,10 @@ class Bridge:
         return True
 
     def _reconnect(self, peer: _Peer, session_id: str) -> None:
-        # An answer resumed a suspended run with no client attached.
+        # A run with no client attached: one an answer resumed, or one lovia
+        # started. Whoever hears of it first follows it; nobody twice.
+        if peer.follower is not None and not peer.follower.done():
+            return
         self._follow(peer, session_id, "/api/chat/reconnect", params={"session_id": session_id})
 
     async def _new_chat(self, peer: _Peer) -> None:

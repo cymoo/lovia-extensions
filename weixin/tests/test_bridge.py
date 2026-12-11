@@ -446,13 +446,14 @@ async def test_a_question_answered_after_its_run_suspended(
 
 
 async def test_a_run_lovia_starts_itself_reaches_wechat(
-    served: Any, fake: FakeILink, script: list[Any], until: Any
+    served: Any, fake: FakeILink, bridges: list[Bridge], script: list[Any], until: Any
 ) -> None:
     script.append(text("one"))
     fake.says_text("hi")
     await until(lambda: fake.texts() == ["one"])
     session_id = await _chat(served)
     await _messages(served, session_id)
+    await until(lambda: bridges[-1].watching)
 
     # A schedule that continues the WeChat chat fires: no client started it.
     made = await served.client.post(
