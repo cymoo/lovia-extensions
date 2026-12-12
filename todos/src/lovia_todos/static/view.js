@@ -5,13 +5,6 @@ import { html, render, useCallback, useEffect, useMemo, useRef, useState } from 
 const { lovia } = window;
 const API = '/ext/todos/items';
 
-document.head.append(
-  Object.assign(document.createElement('link'), {
-    rel: 'stylesheet',
-    href: new URL('./view.css', import.meta.url).href,
-  }),
-);
-
 lovia.addMessages('en', {
   'todos.title': 'Todos',
   'todos.sub': "{n} open · things you said you'd do",

@@ -8,7 +8,7 @@
 
 ## 安装
 
-需要 lovia 0.9.445 或更新。在 `lovia web` 里：设置 → 扩展 → 安装
+需要 lovia 0.9.446 或更新。在 `lovia web` 里：设置 → 扩展 → 安装
 
 ```
 lovia-weixin

@@ -111,6 +111,7 @@ def build(ctx: ExtensionContext) -> Extension:
     return Extension(
         static=static if static.is_dir() else None,
         scripts=["view.js"] if (static / "view.js").is_file() else [],
+        styles=["view.css"] if (static / "view.css").is_file() else [],
         router=router,
         lifespan=bridge.lifespan,
         customize=customize,

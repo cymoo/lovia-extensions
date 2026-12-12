@@ -1,6 +1,6 @@
 // The Telegram page: paste a bot token, pair with a code, see that it is
 // connected, disconnect.
-import { h, style } from './ui.js';
+import { h } from './ui.js';
 
 const { lovia } = window;
 const api = '/ext/telegram';
@@ -59,50 +59,6 @@ const t = (key, params) => lovia.t(`telegram.${key}`, params);
 const planeIcon =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg>';
 
-const css = `
-.tg-card {
-  max-width: 360px;
-  margin: 24px auto;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  border: 1px solid var(--lv-border);
-  border-radius: var(--lv-radius-lg);
-  background: var(--lv-surface);
-  color: var(--lv-ink);
-  font-size: 14px;
-  line-height: 1.6;
-}
-.tg-card h2 { margin: 0; font-size: 17px; font-weight: 600; }
-.tg-card p { margin: 0; }
-.tg-card form { display: flex; flex-direction: column; gap: 10px; margin: 0; }
-.tg-card .lv-dialog-input { margin: 0; width: 100%; box-sizing: border-box; font-family: var(--lv-mono); font-size: 13px; }
-.tg-card .lv-dialog-input::placeholder { font-family: var(--lv-sans); }
-.tg-card .lv-btn-primary { width: 100%; }
-.tg-muted { color: var(--lv-muted); font-size: 12.5px; }
-.tg-error { color: var(--lv-danger); font-size: 13px; }
-.tg-code {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 8px 8px 14px;
-  border: 1px solid var(--lv-border);
-  border-radius: var(--lv-radius);
-  background: var(--lv-surface-2);
-}
-.tg-code code { flex: 1; font-family: var(--lv-mono); font-size: 15px; letter-spacing: 0.02em; user-select: all; }
-.tg-link { color: var(--lv-accent); font-size: 13px; }
-.tg-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.tg-status { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-.tg-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lv-ok); flex: none; }
-.tg-card hr { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid var(--lv-border); }
-.tg-commands { margin: 0; padding: 0; list-style: none; }
-.tg-commands code { font-family: var(--lv-mono); font-size: 13px; margin-right: 8px; }
-.tg-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.tg-footer .lv-btn { margin-left: auto; }
-`;
-
 function lastMessage(at) {
   const minutes = Math.floor((Date.now() / 1000 - at) / 60);
   if (minutes < 1) return t('lastNow');
@@ -115,7 +71,6 @@ lovia.registerView('telegram', {
   title: t('title'),
   nav: { icon: planeIcon },
   async render(el) {
-    style('lovia-telegram-style', css);
     const card = h('div', { className: 'tg-card' });
     el.replaceChildren(card);
     let open = true;

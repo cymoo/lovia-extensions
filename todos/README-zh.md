@@ -15,7 +15,7 @@
 https://github.com/cymoo/lovia-extensions/tree/main/todos
 ```
 
-然后重启 `lovia web`。需要 lovia 0.9.444 或更新。
+然后重启 `lovia web`。需要 lovia 0.9.446 或更新。
 
 ## 待办怎么记下来
 
@@ -70,7 +70,7 @@ https://github.com/cymoo/lovia-extensions/tree/main/todos
 ## 开发
 
 ```bash
-pip install -e todos pytest pytest-asyncio playwright   # 再装上 lovia[web] 0.9.444+
+pip install -e todos pytest pytest-asyncio playwright   # 再装上 lovia[web] 0.9.446+
 pytest todos                                             # TODOS_SHOTS=<目录> 保存截图
 ```
 

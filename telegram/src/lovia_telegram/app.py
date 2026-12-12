@@ -107,6 +107,7 @@ def build(ctx: ExtensionContext) -> Extension:
     return Extension(
         static=static,
         scripts=["view.js"],
+        styles=["view.css"],
         router=router,
         lifespan=bridge.lifespan,
         customize=customize,
