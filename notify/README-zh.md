@@ -11,7 +11,7 @@
 https://github.com/cymoo/lovia-extensions/tree/main/notify
 ```
 
-然后重启 `lovia web`。需要 lovia 0.9.444 或更新。设置在侧栏的**通知**页。
+然后重启 `lovia web`。需要 lovia 0.9.452 或更新。设置在侧栏的**通知**页。
 
 ## 选一个渠道
 
@@ -68,7 +68,7 @@ Home Assistant）：在前面放一个你自己的小转发，把 JSON 转成那
 ## 开发
 
 ```bash
-pip install -e notify pytest pytest-asyncio playwright   # 配 lovia[web] 0.9.444+
+pip install -e notify pytest pytest-asyncio playwright   # 配 lovia[web] 0.9.452+
 pytest notify                                             # NOTIFY_SHOTS=<dir> 保留截图
 ```
 

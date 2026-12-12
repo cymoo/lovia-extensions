@@ -2,8 +2,9 @@
 failed, or a run waits for an approval or an answer.
 
 Everything comes from ``ctx.api``: ``/api/events`` says that something
-happened, ``/api/runs`` what a run waits on, ``/api/sessions/{id}`` the
-chat's title and answer, and whether it is a background task's.
+happened, ``/api/runs`` what a run waits on (the call, its tool and its
+arguments), ``/api/sessions?ids=`` a chat's title and whether it is a
+background task's, and ``/api/sessions/{id}`` the answer of a finished run.
 """
 
 from __future__ import annotations
@@ -96,29 +97,20 @@ def answer(entries: list[dict[str, Any]]) -> str:
     return first_line(said)
 
 
-def _call(name: str, arguments: str) -> str:
-    """A tool call in a few words: its name and its first plain argument."""
+def _args(arguments: str | None) -> dict[str, Any]:
+    """A call's arguments; none when lovia left them out (past 4 KB)."""
     try:
         args = json.loads(arguments or "{}")
     except ValueError:
-        args = {}
+        return {}
+    return args if isinstance(args, dict) else {}
+
+
+def _call(name: str, arguments: str | None) -> str:
+    """A tool call in a few words: its name and its first plain argument."""
+    args = _args(arguments)
     first = next((v for v in args.values() if isinstance(v, str) and v.strip()), None)
     return _cut(f"{name} · {first}" if first else name, 120)
-
-
-def _question(entries: list[dict[str, Any]], call_id: str) -> str:
-    """What the ask_human call ``call_id`` asks, from the chat's entries:
-    ``/api/runs`` carries no question."""
-    for entry in reversed(entries):
-        for made in entry.get("tool_calls") or ():
-            if isinstance(made, dict) and made.get("id") == call_id:
-                try:
-                    args = json.loads(made.get("arguments") or "{}")
-                except ValueError:
-                    return ""
-                question = args.get("question") if isinstance(args, dict) else None
-                return _cut(question) if isinstance(question, str) else ""
-    return ""
 
 
 async def _sse(response: httpx.Response) -> AsyncIterator[tuple[str, dict[str, Any]]]:
@@ -259,7 +251,8 @@ class Watcher:
     ) -> None:
         if not self._due(event, started):
             return
-        chat = await self._chat(session_id)
+        # Only a reply needs the chat itself: its answer is the notice's body.
+        chat = await (self._chat(session_id) if error is None else self._row(session_id))
         if chat is None or chat.get("parent_id"):  # a background task's chat
             return
         said = words(self.store.settings)
@@ -289,22 +282,19 @@ class Watcher:
                 return  # answered meanwhile
             if not self._due("waiting", None):
                 return
-        chat = await self._chat(session_id)
-        if chat is None:
-            return
         said = words(self.store.settings)
         if waits["kind"] == "approval":
-            pending = run.get("pending_approval") or {}
-            what = _call(str(pending.get("name") or ""), str(pending.get("arguments") or ""))
-            body = said["approve"].format(what=what)
+            body = said["approve"].format(what=_call(waits["name"], waits.get("arguments")))
         else:
-            question = _question(chat.get("entries") or [], waits["id"])
+            question = _args(waits.get("arguments")).get("question")
+            question = _cut(question) if isinstance(question, str) else ""
             body = said["question"].format(question=question) if question else said["answer"]
         # A background task's approval shows in the chat that started it.
+        chat = await self._row(session_id)
         for _ in range(4):
             if chat is None or not chat.get("parent_id"):
                 break
-            chat = await self._chat(chat["parent_id"])
+            chat = await self._row(chat["parent_id"])
         if chat is not None:
             await self._notify("waiting", chat, body)
 
@@ -321,6 +311,12 @@ class Watcher:
 
     async def _run(self, run_id: str) -> dict[str, Any] | None:
         return next((r for r in await self._runs() if r.get("run_id") == run_id), None)
+
+    async def _row(self, session_id: str) -> dict[str, Any] | None:
+        """The chat's row (title, parent), without its transcript."""
+        res = await self.api.get("/api/sessions", params={"ids": session_id})
+        rows = res.json() if res.status_code == 200 else []
+        return rows[0] if rows else None  # type: ignore[no-any-return]
 
     async def _chat(self, session_id: str) -> dict[str, Any] | None:
         res = await self.api.get(f"/api/sessions/{quote(session_id)}")

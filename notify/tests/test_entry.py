@@ -16,10 +16,10 @@ _NEEDED = ".".join(map(str, lovia_notify.REQUIRES_LOVIA))
 def test_an_older_lovia_is_refused_with_the_version_it_needs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(lovia, "__version__", "0.9.443")
+    monkeypatch.setattr(lovia, "__version__", "0.9.451")
     with pytest.raises(UserError) as refused:
         lovia_notify.extension(None)  # type: ignore[arg-type]
-    assert "0.9.443" in str(refused.value)
+    assert "0.9.451" in str(refused.value)
     assert _NEEDED in (refused.value.hint or "")
 
 

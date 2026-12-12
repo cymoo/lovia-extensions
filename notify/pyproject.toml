@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lovia-notify"
-version = "0.1.0"
+version = "0.1.1"
 description = "Phone notifications for lovia web: a reply is ready, a run failed, the assistant waits for you"
 readme = "README.md"
 license = "MIT"

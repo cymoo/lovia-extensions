@@ -12,7 +12,7 @@ In lovia web, **Settings → Extensions**, install from
 https://github.com/cymoo/lovia-extensions/tree/main/notify
 ```
 
-then restart `lovia web`. It needs lovia 0.9.444 or newer. The
+then restart `lovia web`. It needs lovia 0.9.452 or newer. The
 **Notifications** page in the sidebar holds its settings.
 
 ## Pick a channel
@@ -78,7 +78,7 @@ picked. Nothing else leaves the machine.
 ## Development
 
 ```bash
-pip install -e notify pytest pytest-asyncio playwright   # beside lovia[web] 0.9.444+
+pip install -e notify pytest pytest-asyncio playwright   # beside lovia[web] 0.9.452+
 pytest notify                                             # NOTIFY_SHOTS=<dir> keeps screenshots
 ```
 

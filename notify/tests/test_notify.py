@@ -157,6 +157,26 @@ async def test_a_question_is_told(served: Any, push: Any, script: list[Any], unt
     await until(lambda: len(push.webhook) == 2)
 
 
+async def test_a_background_tasks_approval_comes_under_its_chat(
+    served: Any, push: Any, script: list[Any], until: Any
+) -> None:
+    await _configure(served, push)
+    (served.workspace / "build").mkdir()
+    # The chat's next turn and the task's race for the two calls: both wait.
+    shell = call("shell", {"command": "rm -rf build"})
+    script += [call("spawn_subagent", {"prompt": "clean"}), shell, shell]
+    async with served.client.stream("POST", "/api/chat/stream", json={"message": "tidy"}) as run:
+        async for line in run.aiter_lines():
+            if line.startswith("data:") and (parent := json.loads(line[5:]).get("session_id")):
+                break
+        await until(lambda: len(push.webhook) == 2)
+    runs = (await served.client.get("/api/runs")).json()
+    assert len({r["session_id"] for r in runs if r.get("waits_on")}) == 2
+    assert [(h["chat_id"], h["body"]) for h in push.webhook] == [
+        (parent, "Approve shell · rm -rf build?")
+    ] * 2
+
+
 # ------------------------------------------------------------ what stays quiet -
 
 
@@ -241,14 +261,17 @@ async def test_a_failing_channel_keeps_nothing_from_the_others(
     await _chat(served, "one")
 
     async def tried() -> dict[str, Any]:
-        return (await served.client.get("/ext/notify/settings")).json()["last"]
+        """How each channel went, once all three have: one push can land
+        before the others are done."""
+        for _ in range(200):
+            if len(last := (await served.client.get("/ext/notify/settings")).json()["last"]) == 3:
+                break
+            await asyncio.sleep(0.05)
+        return last  # type: ignore[no-any-return]
 
-    for _ in range(200):
-        if len(await tried()) == 3:
-            break
-        await asyncio.sleep(0.05)
-    assert all(outcome["error"] for outcome in (await tried()).values())
-    assert "could not reach 127.0.0.1:" in (await tried())["bark"]["error"]
+    first = await tried()
+    assert all(outcome["error"] for outcome in first.values())
+    assert "could not reach 127.0.0.1:" in first["bark"]["error"]
 
     await _configure(served, push, ntfy={"topic": "denied"}, webhook={"url": f"{push.url}/broken"})
     script.append(text("second"))
@@ -256,7 +279,7 @@ async def test_a_failing_channel_keeps_nothing_from_the_others(
     await until(lambda: push.bark)
     assert [b["body"] for b in push.bark] == ["second"]
 
-    last = (await served.client.get("/ext/notify/settings")).json()["last"]
+    last = await tried()
     assert last["ntfy"]["error"].endswith("answered 403: forbidden")
     assert last["webhook"]["error"] == "127.0.0.1:" + push.url.rsplit(":", 1)[1] + " answered 500"
     assert last["bark"]["error"] is None

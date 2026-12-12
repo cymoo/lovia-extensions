@@ -13,10 +13,11 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from lovia.web.extensions import Extension, ExtensionContext
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
-#: The first lovia whose pages hand extensions their Preact (``lovia.preact``).
-REQUIRES_LOVIA = (0, 9, 444)
+#: The first lovia that reads chats by id (``/api/sessions?ids=``) and names
+#: the call a run waits on (``waits_on.name``, ``.arguments``).
+REQUIRES_LOVIA = (0, 9, 452)
 
 
 def _check_lovia() -> None:
