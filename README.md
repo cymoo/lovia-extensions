@@ -18,6 +18,7 @@ only ones you trust.
 | [todos](todos/) | One page for the things you said you'd do, in any chat: the assistant notes them as you talk; tick, edit, add, and jump back to where you said it | `lovia-todos` | Beta |
 | [telegram](telegram/) | Talk to the assistant from Telegram through your own bot: streamed answers, approval buttons, images, files and voice both ways | `lovia-telegram` | Beta |
 | [bookmarks](bookmarks/) | Bookmark any message, yours or the assistant's; one page lists them, and a click lands back on the message | `lovia-bookmarks` | Beta |
+| [themes](themes/) | Three whole colour themes, light and dark: Folio (warm paper), Tide (deep sea-blue), Contrast (AAA text); pick one with `/theme` | `lovia-themes` | Beta |
 
 **To install one:** in `lovia web`, open Settings → Extensions, enter the
 name from the Install column, and restart `lovia web`. Before an extension's

@@ -15,4 +15,4 @@ target-version = "py310"
 select = ["E", "F", "I", "B", "UP", "ASYNC"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["lovia_weixin", "lovia_example", "lovia_bookmarks"]
+known-first-party = ["lovia_weixin", "lovia_example", "lovia_bookmarks", "lovia_themes"]
