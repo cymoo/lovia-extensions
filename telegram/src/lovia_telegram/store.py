@@ -34,6 +34,9 @@ class State:
     offset: int = 0
     #: Telegram chat id (as text) → the lovia chat it talks in.
     chats: dict[str, str] = field(default_factory=dict)
+    #: Telegram chat id → the ``workspace_mode``/``workspace_root`` its lovia
+    #: chat was made with: those of the chat before it, kept across ``/new``.
+    carried: dict[str, dict[str, str]] = field(default_factory=dict)
     last_message_at: float | None = None
     #: Approval and question cards still open, by their key: their buttons
     #: work after a restart too.

@@ -104,8 +104,16 @@ def trickled() -> type[Trickle]:
     return Trickle
 
 
+class Turns(list[Any]):
+    """The script; ``seen`` holds what each turn the model took was given."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.seen: list[list[Any]] = []
+
+
 @pytest.fixture
-def script(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
+def script(monkeypatch: pytest.MonkeyPatch) -> Turns:
     """The model's turns, in order (``lovia.testing``'s ``text`` and ``call``,
     or a :class:`Gate` or :class:`Trickle` around one). The chat's title is
     not one of them."""
@@ -114,7 +122,7 @@ def script(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
     from lovia.web.config import models as models_module
     from lovia.web.titles import TITLE_INSTRUCTIONS
 
-    turns: list[Any] = []
+    turns = Turns()
 
     def _titling(entries: Any) -> bool:
         return any(getattr(e, "content", None) == TITLE_INSTRUCTIONS for e in entries)
@@ -127,6 +135,7 @@ def script(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
         def _pop(self, input: Any) -> Any:
             if _titling(input):
                 return text("A title")
+            turns.seen.append(list(input))
             return super()._pop(input)
 
         async def stream(self, entries: Any, **kwargs: Any) -> Any:

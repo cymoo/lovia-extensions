@@ -631,6 +631,8 @@ class Bridge:
             # The run ended as the message came: let its answer out first.
             with suppress(asyncio.TimeoutError):
                 await asyncio.wait_for(asyncio.shield(follower.task), 10)
+        # Read by lovia only when this message makes the chat; ignored after.
+        body.update(self.store.state.carried.get(str(chat.id), {}))
         self._follow(chat, session_id, "/api/chat/stream", json=body)
 
     def _follow(self, chat: _Chat, session_id: str, path: str, **request: Any) -> None:
@@ -978,7 +980,26 @@ class Bridge:
         for group in list(chat.albums):
             self._flush_album(chat, group)
         await self._forget_follower(chat)
-        self.store.state.chats[str(chat.id)] = uuid.uuid4().hex
+        state, key = self.store.state, str(chat.id)
+        old = state.chats.get(key)
+        # The new chat works where the old one did, as freely: a mode set on
+        # the page once holds for every Telegram chat after it.
+        settings: dict[str, str] = {}
+        if old is not None:
+            with suppress(httpx.HTTPError, ValueError):
+                res = await self.api.get(f"/api/sessions/{old}")
+                if res.status_code < 400:
+                    found = res.json()
+                    settings = {
+                        name: found[name]
+                        for name in ("workspace_mode", "workspace_root")
+                        if found.get(name)
+                    }
+        state.chats[key] = uuid.uuid4().hex
+        if settings:
+            state.carried[key] = settings
+        else:
+            state.carried.pop(key, None)
         self.store.save()
         chat.outbox.say("已开新对话。")
 

@@ -8,7 +8,10 @@ Chat with your [lovia web](https://github.com/cymoo/lovia) assistant from Telegr
 - Approvals come as a card with **Approve** / **Deny** buttons. A card nobody
   answers keeps waiting, and it still works after a restart.
 - Photos, files, albums and voice messages reach the assistant.
-- The assistant can send you a file back with its `send_telegram_file` tool.
+- The assistant knows the chat is on Telegram: it keeps answers short, uses
+  lists rather than tables, and sends you a file from its workspace
+  (`send_telegram_file`) rather than pasting it. Chats started on the page get
+  neither the note nor the tool.
 
 The bridge long-polls Telegram, so you need no public URL and no webhook.
 
@@ -35,7 +38,7 @@ change applies at once, with no restart.
 | Send | What happens |
 | --- | --- |
 | Any text | It goes to the assistant. If an answer is still running, the text steers it. |
-| `/new` | Starts a new chat in lovia. |
+| `/new` | Starts a new chat in lovia, in the same permission mode and folder as the last one. |
 | `/stop` | Stops the current answer. |
 | `/help` | Lists the commands. |
 | A photo, file or album | Sent with its caption as one message, with the files attached. |
@@ -45,7 +48,8 @@ When the assistant asks a question (`ask_human`), tap one of its options or
 just reply. Your next message is the answer.
 
 Each Telegram chat is one lovia chat, and the **Open the chat in lovia** link
-on the page goes to it. Chats run in the server's default permission mode.
+on the page goes to it. The first chat runs in the server's default permission
+mode; change it on the page, and `/new` keeps it.
 
 ## Privacy
 

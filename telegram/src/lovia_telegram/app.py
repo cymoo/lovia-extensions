@@ -1,15 +1,18 @@
 """The extension as lovia sees it: the routes the page calls, the lifespan
-that keeps the bot polling, and a tool that sends a file back to Telegram.
-All three share one :class:`~lovia_telegram.bridge.Bridge`."""
+that keeps the bot polling, and, in a chat that comes from Telegram, a note
+saying so and a tool that sends a file back. All share one
+:class:`~lovia_telegram.bridge.Bridge`."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any
 
 import httpx
 from fastapi import APIRouter
 from lovia import Agent, RunContext, ToolError, tool
+from lovia.plugins import PluginInstance
 from lovia.web.extensions import Extension, ExtensionContext
 from pydantic import BaseModel, Field
 
@@ -22,6 +25,13 @@ try:  # the workspace's own read rule, asked as its file tools ask it
     _READ: Any = path_permission("read")
 except ImportError:  # pragma: no cover - an internal of lovia's that may move
     _READ = "allow"  # the workspace session still refuses what it denies
+
+INSTRUCTIONS = """\
+## This chat is on Telegram
+The user reads your answers in the Telegram app, often on their phone: keep \
+them short, and use lists rather than tables. They cannot open files on this \
+machine: to give them a file, send it with `send_telegram_file` rather than \
+pasting what is in it."""
 
 
 class TokenIn(BaseModel):
@@ -52,13 +62,9 @@ def build(ctx: ExtensionContext) -> Extension:
     @tool(
         description=(
             "Send a file to the user on Telegram: an image (sent as a photo) or "
-            "any other file, with an optional caption.\n"
-            "- Only for a chat that comes from Telegram, where the user reads "
-            "your answers in the Telegram app and cannot open files on this "
-            "machine. In any other chat it fails: name the file's path in "
-            "your answer instead.\n"
-            "- path is workspace-relative or absolute, and is read with your "
-            "own file permissions."
+            "any other file, with an optional caption. path is "
+            "workspace-relative or absolute, and is read with your own file "
+            "permissions."
         ),
         permission=_READ,
     )
@@ -88,11 +94,20 @@ def build(ctx: ExtensionContext) -> Extension:
             raise ToolError(f"could not reach Telegram: {type(exc).__name__}") from exc
         return f"Sent {name} to the user on Telegram."
 
+    @dataclass(frozen=True)
+    class OnTelegram:
+        """The note and the tool, in a chat that comes from Telegram only: a
+        page's chat, or a task's, sees neither."""
+
+        name: str = "telegram"
+
+        async def setup(self, ctx: RunContext[Any]) -> PluginInstance:
+            if bridge.chat_of(ctx.session_id) is None:
+                return PluginInstance()
+            return PluginInstance(tools=[send_telegram_file], instructions=INSTRUCTIONS)
+
     def customize(agent: Agent[Any]) -> Agent[Any]:
-        # The assistant's background child talks to no one on Telegram.
-        if agent.name.endswith(".sub"):
-            return agent
-        return agent.clone(tools=[*agent.tools, send_telegram_file])
+        return agent.clone(plugins=[*agent.plugins, OnTelegram()])
 
     static = Path(__file__).parent / "static"
     return Extension(

@@ -390,6 +390,30 @@ async def test_a_message_during_a_run_steers_it(
     assert len(history.json()) == 1  # one run took both
 
 
+async def test_new_keeps_the_mode_set_on_the_page(
+    served: Any, fake: FakeBot, script: list[Any], until: Any
+) -> None:
+    script += [text("one"), text("two")]
+    fake.says("first chat")
+    await until(lambda: fake.texts() == ["one"])
+    first = await _chat(served)
+    await _messages(served, first)
+    res = await served.client.patch(f"/api/sessions/{first}", json={"workspace_mode": "readonly"})
+    assert res.status_code == 200, res.text
+
+    fake.says("/new")
+    await until(lambda: fake.texts()[-1] == "已开新对话。")
+    fake.says("second chat")
+    await until(lambda: fake.texts()[-1] == "two")
+    second = await _chat(served)
+    assert second != first
+    await _messages(served, second)
+    made = (await served.client.get(f"/api/sessions/{second}")).json()
+    was = (await served.client.get(f"/api/sessions/{first}")).json()
+    assert made["workspace_mode"] == "readonly"
+    assert made["workspace_root"] == was["workspace_root"]
+
+
 async def test_new_and_stop(
     served: Any, fake: FakeBot, script: list[Any], gated: Any, until: Any
 ) -> None:
@@ -504,17 +528,31 @@ async def test_send_telegram_file_reaches_telegram(
     assert (photo["kind"], photo["data"], photo["mime"]) == ("photo", PNG, "image/png")
 
 
-async def test_send_telegram_file_refuses_outside_a_telegram_chat(
-    served: Any, fake: FakeBot, script: list[Any]
+def _system(turn: list[Any]) -> str:
+    return next(str(e.content) for e in turn if getattr(e, "role", None) == "system")
+
+
+async def test_a_telegram_chat_is_told_so(
+    served: Any, fake: FakeBot, script: Any, until: Any
+) -> None:
+    script.append(text("hi"))
+    fake.says("hello")
+    await until(lambda: fake.texts() == ["hi"])
+    assert "## This chat is on Telegram" in _system(script.seen[0])
+
+
+async def test_a_page_chat_has_no_telegram_note_or_file_tool(
+    served: Any, fake: FakeBot, script: Any
 ) -> None:
     (served.workspace / "report.pdf").write_bytes(b"%PDF-1.4 report")
-    assert "send_telegram_file" in (await served.client.get("/api/agents/lovia")).json()["tools"]
     script += [call("send_telegram_file", {"path": "report.pdf"}), text("could not")]
+    # A chat started from the page, not from Telegram.
     res = await served.client.post("/api/chat", json={"message": "send me the report"})
     assert res.status_code == 200, res.text
+    assert "Telegram" not in _system(script.seen[0])
     messages = await _messages(served, res.json()["session_id"])
     result = next(m for m in messages if m["role"] == "tool")
-    assert "did not come from Telegram" in result["content"]
+    assert "send_telegram_file" in result["content"]  # no such tool here
     assert not fake.sent_files and not fake.messages
 
 
