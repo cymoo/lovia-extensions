@@ -87,10 +87,20 @@ async function loadMarks() {
   all.forEach(mark);
   lovia.refreshMessageActions();
 }
+/** Redraws the Bookmarks page, while it is on screen. */
+let changed = () => {};
+
 // After the start, never at the top level: the page waits for this script.
 lovia.ready.then(() => loadMarks().catch(() => {}));
-lovia.on('lifecycle', ({ event }) => {
+lovia.on('lifecycle', ({ event, data }) => {
   if (event === 'open') loadMarks().catch(() => {});
+  // Messages were cut from a chat's end: mark the bookmarks that went with them.
+  const id = event === 'session_rewound' && data.session_id;
+  if (id && [...marks.keys()].some((k) => k.startsWith(`${id}\n`))) {
+    call(`/ext/bookmarks/rewound/${encodeURIComponent(id)}`, 'POST')
+      .then(() => changed())
+      .catch(() => {});
+  }
 });
 
 // ----------------------------------------------------------------- action -
@@ -99,7 +109,7 @@ lovia.registerMessageAction('bookmark', {
   label: t('action'),
   icon: BOOKMARK,
   // A message is named once its run has finished.
-  when: (msg) => msg.sessionId !== null && msg.ref !== null,
+  when: (msg) => msg.sessionId !== null && msg.entry !== null,
   pressed: (msg) => marks.has(keyOf(msg.sessionId, msg.ref, msg.role)),
   async run(msg) {
     const id = marks.get(keyOf(msg.sessionId, msg.ref, msg.role));
@@ -109,7 +119,7 @@ lovia.registerMessageAction('bookmark', {
       unmark(which);
       return;
     }
-    mark(await call(API, 'POST', { ...which, text: msg.text }));
+    mark(await call(API, 'POST', { ...which, ...msg.entry, text: msg.text }));
   },
 });
 
@@ -138,9 +148,8 @@ const listing = () => call('/ext/bookmarks/listing');
 
 function open(b) {
   if (b.gone === 'chat') return;
-  // A message rewound out of the chat: the chat, at its end.
-  if (b.gone) lovia.openChat(b.session_id);
-  else lovia.openChat(b.session_id, { entry: { run: b.run, index: b.index } });
+  // An entry the chat no longer has just opens the chat.
+  lovia.openChat(b.session_id, { entry: { run: b.run, index: b.index } });
 }
 
 function Note({ b, editing, onSave, onCancel }) {
@@ -225,13 +234,16 @@ function Page({ first }) {
   const [items, setItems] = useState(first);
   const [editing, setEditing] = useState(null);
   const reload = useCallback(async () => setItems(await listing()), []);
-  useEffect(
-    () =>
-      lovia.on('lifecycle', ({ event }) => {
-        if (['open', 'session_deleted', 'session_retitled'].includes(event)) reload().catch(() => {});
-      }),
-    [reload],
-  );
+  useEffect(() => {
+    changed = () => reload().catch(() => {});
+    const off = lovia.on('lifecycle', ({ event }) => {
+      if (['open', 'session_deleted', 'session_retitled'].includes(event)) changed();
+    });
+    return () => {
+      off();
+      changed = () => {};
+    };
+  }, [reload]);
 
   const change = async (fn) => {
     try {

@@ -15,7 +15,7 @@
 https://github.com/cymoo/lovia-extensions/tree/main/bookmarks
 ```
 
-然后重启 `lovia web`。需要 lovia 0.9.450 或更新。
+然后重启 `lovia web`。需要 lovia 0.9.454 或更新。
 
 ## 收藏页
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lovia-bookmarks"
-version = "0.1.0"
+version = "0.1.1"
 description = "Bookmarks for lovia web: save a message, come back to it from one page"
 readme = "README.md"
 license = "MIT"

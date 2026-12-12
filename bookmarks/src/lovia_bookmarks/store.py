@@ -28,6 +28,8 @@ class Bookmark(BaseModel):
     #: Where it is in the chat's record, for ``openChat(id, { entry })``.
     run: str
     index: int
+    #: A rewind cut it out of the chat.
+    lost: bool = False
     excerpt: str
     #: The chat's title when last seen: what a deleted chat is still shown as.
     title: str | None = None
@@ -97,6 +99,12 @@ class Store:
         self._data.bookmarks = kept
         self._save()
         return True
+
+    def lose(self, bookmark_ids: set[str]) -> None:
+        if bookmark_ids:
+            for b in self._data.bookmarks:
+                b.lost = b.lost or b.id in bookmark_ids
+            self._save()
 
     def retitle(self, session_id: str, title: str | None) -> None:
         changed = False
