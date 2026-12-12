@@ -24,16 +24,3 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 lovia_notify = ["static/*"]
-
-# pytest is configured in the repository's pyproject.toml (its conftest.py
-# serves lovia web): run `pytest notify` from the root. Ruff's settings are
-# here too, so isort knows this package as first-party.
-[tool.ruff]
-line-length = 100
-target-version = "py310"
-
-[tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "ASYNC"]
-
-[tool.ruff.lint.isort]
-known-first-party = ["lovia_notify"]
