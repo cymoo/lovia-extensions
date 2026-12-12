@@ -127,7 +127,8 @@ def _drawn(ask: Ask) -> str:
     if ask.kind == "approval":
         lines = [f"需要你同意：{ask.title}", ask.detail, ask.reason, "回复 1 同意，2 拒绝"]
     else:
-        lines = [ask.title, *(f"{n}. {o}" for n, o in enumerate(ask.options, 1))]
+        question = ask.title or "助手有个问题要问你。"
+        lines = [question, *(f"{n}. {o}" for n, o in enumerate(ask.options, 1))]
         lines.append("回复序号，或直接回答。" if ask.options else "直接回复即可。")
     return "\n".join(line for line in lines if line)
 
@@ -523,9 +524,9 @@ class WeChat:
             self.bridge.receive(peer.id, said, files)
 
     def _file(self, item: dict[str, Any], kind: str) -> File:
-        # The image's real type is known only once it is read; WeChat's
-        # images are mostly JPEG, and lovia reads an image by its bytes.
-        name = {"image": "image.jpg", "video": "video.mp4"}.get(kind) or str(
+        # WeChat does not say an image's type: with no extension, lovia's
+        # bridge names it from its bytes.
+        name = {"image": "image", "video": "video.mp4"}.get(kind) or str(
             (item.get("file_item") or {}).get("file_name") or "file.bin"
         )
 

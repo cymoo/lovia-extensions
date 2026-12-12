@@ -150,7 +150,8 @@ async def test_an_image_burst_arrives_as_one_message(
     user = (await _messages(served, session_id))[0]
     said = json.dumps(user, ensure_ascii=False)
     assert "这是什么" in said
-    for name in ("image.jpg", "image-1.jpg"):
+    # WeChat does not say the type: the name comes from the bytes.
+    for name in ("image.png", "image-1.png"):
         assert name in said
         stored = await served.client.get(f"/api/sessions/{session_id}/attachments/{name}")
         assert stored.status_code == 200 and stored.content == PNG  # decrypted on the way
@@ -268,6 +269,16 @@ async def test_a_question_is_answered_by_a_number(
     await until(lambda: fake.texts()[-1] == "When?\n直接回复即可。")
     fake.says_text("周一")
     await until(lambda: fake.texts()[-1] == "Monday then")
+
+
+def test_a_question_with_no_words_is_drawn_in_chinese() -> None:
+    from lovia.web.bridge import Ask
+
+    from lovia_weixin.bridge import _drawn
+
+    assert _drawn(Ask(id="0a1b2c3d", kind="question", title="", typed=True)) == (
+        "助手有个问题要问你。\n直接回复即可。"
+    )
 
 
 async def test_the_commands_are_said_in_chinese(
