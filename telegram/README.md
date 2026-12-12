@@ -67,16 +67,14 @@ mode; change it on the page, and `/new` keeps it.
   out can be up to 50 MB, and a photo up to 10 MB (a larger one is sent as a
   file).
 - Voice messages are transcribed only when lovia web's voice input is on
-  (`/api/info` reports `features.transcription`) and `ffmpeg` is on the PATH.
-  Without both, the voice message is attached as `voice.ogg`. lovia's default
-  upload list has no audio types, so to receive one add `ogg` to
-  `LOVIA_UPLOAD_ALLOWED_EXT`.
+  (`/api/info` reports `features.transcription`). Otherwise, or when
+  transcription fails, the voice message is attached as `voice.ogg`.
 - Stickers, locations, polls and similar messages are not supported.
 - A bot answers one poller at a time. If another program polls the same bot,
   the page says so. If the bot has a webhook, it is removed.
 - Answers stream by editing about once a second, to stay within Telegram's
   rate limits.
-- Needs lovia 0.9.446 or newer. Extensions are in beta in lovia web.
+- Needs lovia 0.9.447 or newer. Extensions are in beta in lovia web.
 
 ## Development
 
