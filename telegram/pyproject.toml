@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lovia-telegram"
-version = "0.1.5"
+version = "0.2.0"
 description = "Telegram for lovia web: talk to the assistant from a Telegram chat"
 readme = "README.md"
 license = "MIT"

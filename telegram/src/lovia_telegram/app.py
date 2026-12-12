@@ -67,8 +67,8 @@ def build(ctx: ExtensionContext) -> Extension:
         path: Annotated[str, "Workspace-relative or absolute path of the file to send."],
         caption: Annotated[str, "A line of text shown with the file."] = "",
     ) -> str:
-        chat_id = bridge.chat_of(ctx.session_id)
-        if chat_id is None:
+        peer = bridge.core.peer_of(ctx.session_id)
+        if peer is None:
             raise ToolError(
                 "this chat did not come from Telegram, so there is nobody to send the file to",
                 hint="tell the user where the file is instead",
@@ -81,7 +81,7 @@ def build(ctx: ExtensionContext) -> Extension:
         file = await ctx.workspace.read_bytes(path, max_bytes=UPLOAD_LIMIT)
         name = Path(file.path).name or "file"
         try:
-            await bridge.send_file(chat_id, name, file.data, caption)
+            await bridge.send_file(peer, name, file.data, caption)
         except BotAPIError as exc:
             raise ToolError(f"Telegram did not take the file: {exc.description}") from exc
         except httpx.HTTPError as exc:
@@ -96,7 +96,7 @@ def build(ctx: ExtensionContext) -> Extension:
         name: str = "telegram"
 
         async def setup(self, ctx: RunContext[Any]) -> PluginInstance:
-            if bridge.chat_of(ctx.session_id) is None:
+            if bridge.core.peer_of(ctx.session_id) is None:
                 return PluginInstance()
             return PluginInstance(tools=[send_telegram_file], instructions=INSTRUCTIONS)
 

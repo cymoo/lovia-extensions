@@ -12,10 +12,11 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from lovia.web.extensions import Extension, ExtensionContext
 
-__version__ = "0.1.5"
+__version__ = "0.2.0"
 
-#: The first lovia whose extensions this one is written against.
-REQUIRES_LOVIA = (0, 9, 447)
+#: The first lovia with the extension API and the ``lovia.web.bridge`` this
+#: one is written against.
+REQUIRES_LOVIA = (0, 9, 459)
 
 
 def _check_lovia() -> None:
