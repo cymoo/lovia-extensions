@@ -14,17 +14,11 @@ from fastapi import APIRouter
 from lovia import Agent, RunContext, ToolError, tool
 from lovia.plugins import PluginInstance
 from lovia.web.extensions import Extension, ExtensionContext
+from lovia.workspace import path_permission
 from pydantic import BaseModel, Field
 
 from .botapi import UPLOAD_LIMIT, BotAPIError
 from .bridge import Bridge
-
-try:  # the workspace's own read rule, asked as its file tools ask it
-    from lovia.workspace.tools import path_permission
-
-    _READ: Any = path_permission("read")
-except ImportError:  # pragma: no cover - an internal of lovia's that may move
-    _READ = "allow"  # the workspace session still refuses what it denies
 
 INSTRUCTIONS = """\
 ## This chat is on Telegram
@@ -66,7 +60,7 @@ def build(ctx: ExtensionContext) -> Extension:
             "workspace-relative or absolute, and is read with your own file "
             "permissions."
         ),
-        permission=_READ,
+        permission=path_permission("read"),
     )
     async def send_telegram_file(
         ctx: RunContext[Any],
