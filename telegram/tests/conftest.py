@@ -19,6 +19,7 @@ from typing import Any
 
 import httpx
 import pytest
+from lovia.web import bridge as core
 
 HERE = Path(__file__).parent
 for _path in (HERE, HERE.parent / "src"):  # importable without installing it
@@ -287,40 +288,17 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> FakeBot:
     monkeypatch.setattr(
         bridge_module, "new_http_client", lambda: httpx.AsyncClient(transport=server.transport())
     )
-    for name, seconds in {
-        "album_window": 0.3,
-        "typing_interval": 0.2,
-        "retry_delay": 0.01,
-        "backoff_delay": 0.05,
-    }.items():
+    for name, seconds in {"album_window": 0.3, "retry_delay": 0.01, "backoff_delay": 0.05}.items():
         monkeypatch.setattr(bridge_module.Bridge, name, seconds)
+    for name, seconds in {"typing_interval": 0.2, "retry_delay": 0.01}.items():
+        monkeypatch.setattr(core.Bridge, name, seconds)
     monkeypatch.setattr(Outbox, "gap", 0.05)
     monkeypatch.setattr(BotAPI, "retry_unit", 0.05)
     return server
 
 
 @pytest.fixture
-def bridges(monkeypatch: pytest.MonkeyPatch) -> list[bridge_module.Bridge]:
-    """Each bridge an entry point builds, newest last."""
-    from lovia_telegram import app as app_module
-
-    made: list[bridge_module.Bridge] = []
-
-    def record(*args: Any, **kwargs: Any) -> bridge_module.Bridge:
-        made.append(bridge_module.Bridge(*args, **kwargs))
-        return made[-1]
-
-    monkeypatch.setattr(app_module, "Bridge", record)
-    return made
-
-
-@pytest.fixture
-async def served(
-    lovia_web: Callable[..., Any],
-    fake: FakeBot,
-    bridges: list[bridge_module.Bridge],
-    tmp_path: Path,
-) -> Any:
+async def served(lovia_web: Callable[..., Any], fake: FakeBot, tmp_path: Path) -> Any:
     """lovia web with the extension, its bot already paired with the owner."""
     from lovia_telegram.store import Account, Store
 

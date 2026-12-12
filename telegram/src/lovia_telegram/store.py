@@ -1,10 +1,10 @@
-"""What the bridge keeps in the extension's data directory.
+"""What the bridge keeps in the extension's data directory, beside lovia's
+bridge's own ``bridge.json`` (each chat's lovia chat, the open cards).
 
 ``account.json`` is the bot: its token, who it is, and the Telegram user it
-serves (or the code that pairs one). ``state.json`` is the update offset, the
-lovia chat of each Telegram chat, and the cards still waiting for a tap. Both
-are owner-only (0600) and replaced whole, so a crash leaves the old file or
-the new one.
+serves (or the code that pairs one). ``state.json`` is the update offset and
+when the owner last wrote. Both are owner-only (0600) and replaced whole, so
+a crash leaves the old file or the new one.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
@@ -32,15 +32,7 @@ class Account:
 class State:
     #: ``getUpdates``' offset: the next update not yet seen.
     offset: int = 0
-    #: Telegram chat id (as text) → the lovia chat it talks in.
-    chats: dict[str, str] = field(default_factory=dict)
-    #: Telegram chat id → the ``workspace_mode``/``workspace_root`` its lovia
-    #: chat was made with: those of the chat before it, kept across ``/new``.
-    carried: dict[str, dict[str, str]] = field(default_factory=dict)
     last_message_at: float | None = None
-    #: Approval and question cards still open, by their key: their buttons
-    #: work after a restart too.
-    cards: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 def _write(path: Path, doc: dict[str, Any]) -> None:

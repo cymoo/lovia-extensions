@@ -118,7 +118,7 @@ async def test_wrong_codes_replace_the_code(
 
 
 async def test_a_token_change_and_removal_apply_without_a_restart(
-    served: Any, fake: FakeBot, bridges: list[Bridge], script: list[Any], until: Any
+    served: Any, fake: FakeBot, script: list[Any], until: Any
 ) -> None:
     script.append(text("one"))
     fake.says("hi")
@@ -358,62 +358,6 @@ async def test_a_card_still_works_after_its_run_suspended_and_a_restart(
 # -------------------------------------------------------------- the chat -
 
 
-def _taken(bridges: list[Bridge]) -> bool:
-    """Whether the bridge has handled everything the owner sent so far."""
-    chat = bridges[-1]._chats.get(OWNER)
-    return chat is not None and chat.queue.empty() and not chat.busy and not chat.albums
-
-
-async def test_a_message_during_a_run_steers_it(
-    served: Any, fake: FakeBot, bridges: list[Bridge], script: list[Any], gated: Any, until: Any
-) -> None:
-    gate = gated(text("first answer"))
-    script += [gate, text("answer to both")]
-    fake.says("第一条")
-    # Not just live: past reading its first turn's input, or the steer joins it.
-    await until(lambda: gate.reached)
-    fake.says("第二条")
-    await until(lambda: fake.offsets[-1] == 3 and _taken(bridges))
-    gate.open()
-
-    async def seen() -> Any:
-        session_id = await _chat(served)
-        chat = (await served.client.get(f"/api/sessions/{session_id}")).json()
-        runs = (await served.client.get("/api/runs")).json()
-        entries = [(m["role"], m.get("content")) for m in chat.get("entries", [])]
-        return {"telegram": fake.texts(), "entries": entries, "runs": runs}
-
-    await until(lambda: fake.texts() == ["first answer", "answer to both"], describe=seen)
-    session_id = await _chat(served)
-    await _messages(served, session_id)
-    history = await served.client.get("/api/runs/history", params={"session_id": session_id})
-    assert len(history.json()) == 1  # one run took both
-
-
-async def test_new_keeps_the_mode_set_on_the_page(
-    served: Any, fake: FakeBot, script: list[Any], until: Any
-) -> None:
-    script += [text("one"), text("two")]
-    fake.says("first chat")
-    await until(lambda: fake.texts() == ["one"])
-    first = await _chat(served)
-    await _messages(served, first)
-    res = await served.client.patch(f"/api/sessions/{first}", json={"workspace_mode": "readonly"})
-    assert res.status_code == 200, res.text
-
-    fake.says("/new")
-    await until(lambda: fake.texts()[-1] == "已开新对话。")
-    fake.says("second chat")
-    await until(lambda: fake.texts()[-1] == "two")
-    second = await _chat(served)
-    assert second != first
-    await _messages(served, second)
-    made = (await served.client.get(f"/api/sessions/{second}")).json()
-    was = (await served.client.get(f"/api/sessions/{first}")).json()
-    assert made["workspace_mode"] == "readonly"
-    assert made["workspace_root"] == was["workspace_root"]
-
-
 async def test_new_and_stop(
     served: Any, fake: FakeBot, script: list[Any], gated: Any, until: Any
 ) -> None:
@@ -538,22 +482,6 @@ async def test_voice_is_transcribed_as_the_ogg_it_is(
     messages = await _messages(served, await _chat(served))
     assert messages[0]["content"] == "remind me at noon"
     assert not messages[0].get("attachments")
-
-
-async def test_voice_the_service_refuses_goes_as_a_file(
-    monkeypatch: pytest.MonkeyPatch, served: Any, fake: FakeBot, script: list[Any], until: Any
-) -> None:
-    async def engine(request: Any) -> str:
-        raise RuntimeError("cannot decode")
-
-    await _hearing(served, monkeypatch, engine)
-    script.append(text("got the file"))
-    fake.says_voice(b"OggS fake voice")
-    await until(lambda: fake.texts() == ["got the file"])
-    stored = await served.client.get(
-        f"/api/sessions/{await _chat(served)}/attachments/voice.ogg", params={"download": 1}
-    )
-    assert stored.content == b"OggS fake voice"
 
 
 async def test_send_telegram_file_reaches_telegram(
