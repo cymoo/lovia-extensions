@@ -18,7 +18,7 @@ In lovia web, **Settings → Extensions**, install from
 https://github.com/cymoo/lovia-extensions/tree/main/themes
 ```
 
-then restart `lovia web`. It needs lovia 0.9.456 or newer.
+then restart `lovia web`. It needs lovia 0.9.457 or newer.
 
 ## Use
 
