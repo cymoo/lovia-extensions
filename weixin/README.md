@@ -8,7 +8,7 @@ no public address, no third-party relay. **Status: beta.**
 
 ## Install
 
-Needs lovia 0.9.446 or newer. In `lovia web`: Settings → Extensions → install
+Needs lovia 0.9.459 or newer. In `lovia web`: Settings → Extensions → install
 
 ```
 lovia-weixin
@@ -39,6 +39,9 @@ The assistant's answer comes back as plain text.
 
 - When the assistant needs your approval it says what for: reply `1` to
   allow, `2` to refuse. Anything else is an ordinary message.
+- When it asks you a question, reply with your answer, or with the number of
+  one of the choices it lists.
+- A request still waiting for your reply survives a restart of lovia web.
 - A message sent while the assistant is working reaches it at once.
 - The assistant knows the chat is on WeChat: it keeps answers short, without
   tables, and sends you a file from its workspace (`send_weixin_file`) rather
@@ -51,8 +54,9 @@ The assistant's answer comes back as plain text.
 
 Everything is in the extension's own directory,
 `~/.lovia/extensions/weixin/data/`: `account.json` (the bot's token; mode
-0600) and `state.json` (the polling cursor, which lovia chat is yours).
-**Disconnect** deletes both. Tokens are never logged.
+0600), `state.json` (the polling cursor) and `bridge.json` (which lovia chat
+is yours, and the requests still waiting for your reply). **Disconnect**
+deletes the first two and empties the third. Tokens are never logged.
 
 ## Not verified
 

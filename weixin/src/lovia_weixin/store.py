@@ -1,8 +1,9 @@
-"""What the bridge keeps in the extension's data directory.
+"""What the extension keeps in its data directory, beside lovia's bridge's
+own ``bridge.json`` (each peer's chat, the requests still open).
 
-``account.json`` is the bot's credentials; ``state.json`` is the cursor, the
-chat of each WeChat peer and the last ``context_token`` each sent. Both are
-owner-only and replaced whole, so a crash leaves the old file or the new one.
+``account.json`` is the bot's credentials; ``state.json`` is the cursor and
+the last ``context_token`` each peer sent. Both are owner-only and replaced
+whole, so a crash leaves the old file or the new one.
 """
 
 from __future__ import annotations
@@ -27,11 +28,6 @@ class Account:
 @dataclass
 class State:
     cursor: str = ""
-    #: WeChat peer → the lovia chat it talks in.
-    chats: dict[str, str] = field(default_factory=dict)
-    #: WeChat peer → the ``workspace_mode``/``workspace_root`` its chat was
-    #: made with: those of the chat before it, kept across ``/new``.
-    carried: dict[str, dict[str, str]] = field(default_factory=dict)
     #: WeChat peer → the ``context_token`` of its latest message.
     context_tokens: dict[str, str] = field(default_factory=dict)
     last_message_at: float | None = None

@@ -1,7 +1,7 @@
 """The extension as lovia sees it: the routes the page calls, the lifespan
 that keeps the connection, and, in a chat that comes from WeChat, a note
 saying so and a tool that sends a file back. All share one
-:class:`~lovia_weixin.bridge.Bridge`."""
+:class:`~lovia_weixin.bridge.WeChat`."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,7 +14,7 @@ from lovia.web.extensions import Extension, ExtensionContext
 from lovia.workspace import path_permission
 from pydantic import BaseModel, Field
 
-from .bridge import Bridge
+from .bridge import WeChat
 from .ilink import ILinkError
 
 #: What a file sent to WeChat may weigh.
@@ -33,32 +33,32 @@ class Pin(BaseModel):
 
 
 def build(ctx: ExtensionContext) -> Extension:
-    bridge = Bridge(ctx.data, ctx.api)
+    wechat = WeChat(ctx.data, ctx.api)
     router = APIRouter()
 
     @router.get("/status")
     async def status() -> dict[str, Any]:
-        return bridge.status()
+        return wechat.status()
 
     @router.post("/login")
     async def login() -> dict[str, Any]:
-        await bridge.start_login()
-        return bridge.status()
+        await wechat.start_login()
+        return wechat.status()
 
     @router.post("/login/pin")
     async def login_pin(pin: Pin) -> dict[str, Any]:
-        bridge.submit_pin(pin.code)
-        return bridge.status()
+        wechat.submit_pin(pin.code)
+        return wechat.status()
 
     @router.post("/login/cancel")
     async def login_cancel() -> dict[str, Any]:
-        await bridge.cancel_login()
-        return bridge.status()
+        await wechat.cancel_login()
+        return wechat.status()
 
     @router.post("/logout")
     async def logout() -> dict[str, Any]:
-        await bridge.logout()
-        return bridge.status()
+        await wechat.logout()
+        return wechat.status()
 
     @tool(
         description=(
@@ -73,7 +73,7 @@ def build(ctx: ExtensionContext) -> Extension:
         path: Annotated[str, "Workspace-relative or absolute path of the file to send."],
         caption: Annotated[str, "A line of text sent just before the file."] = "",
     ) -> str:
-        peer = bridge.peer_of(ctx.session_id)
+        peer = wechat.bridge.peer_of(ctx.session_id)
         if peer is None:
             raise ToolError(
                 "this chat did not come from WeChat, so there is nobody to send the file to",
@@ -87,7 +87,7 @@ def build(ctx: ExtensionContext) -> Extension:
         file = await ctx.workspace.read_bytes(path, max_bytes=FILE_MAX_BYTES)
         name = Path(file.path).name or "file"
         try:
-            await bridge.send_file(peer, name, file.data, caption)
+            await wechat.send_file(peer, name, file.data, caption)
         except ILinkError as exc:
             raise ToolError(f"WeChat did not take the file: {exc}") from exc
         return f"Sent {name} to the user on WeChat."
@@ -100,7 +100,7 @@ def build(ctx: ExtensionContext) -> Extension:
         name: str = "weixin"
 
         async def setup(self, ctx: RunContext[Any]) -> PluginInstance:
-            if bridge.peer_of(ctx.session_id) is None:
+            if wechat.bridge.peer_of(ctx.session_id) is None:
                 return PluginInstance()
             return PluginInstance(tools=[send_weixin_file], instructions=INSTRUCTIONS)
 
@@ -113,6 +113,6 @@ def build(ctx: ExtensionContext) -> Extension:
         scripts=["view.js"] if (static / "view.js").is_file() else [],
         styles=["view.css"] if (static / "view.css").is_file() else [],
         router=router,
-        lifespan=bridge.lifespan,
+        lifespan=wechat.lifespan,
         customize=customize,
     )
