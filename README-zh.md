@@ -17,6 +17,7 @@
 | [telegram](telegram/README-zh.md) | 用你自己的机器人在 Telegram 里和助手聊天：流式回答、审批按钮，图片、文件、语音双向收发 | `lovia-telegram` | Beta |
 | [bookmarks](bookmarks/README-zh.md) | 收藏任意一条消息，你的或助手的；一页列出全部，点一下回到那条消息 | `lovia-bookmarks` | Beta |
 | [themes](themes/README-zh.md) | 三套完整配色，浅色深色各一版：书页（暖纸）、潮汐（深海蓝）、高对比（AAA 级文字）；用 `/theme` 挑选 | `lovia-themes` | Beta |
+| [usage](usage/README-zh.md) | 助手用了多少 token：按天、按模型、按对话，按你填的价格算费用 | `lovia-usage` | Beta |
 
 **安装：** 在 `lovia web` 里打开 设置 → 扩展，填「安装」一栏的名字，然后重启
 `lovia web`。扩展首次发布到 PyPI 之前，改填它在本仓库的目录，例如

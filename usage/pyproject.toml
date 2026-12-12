@@ -24,11 +24,3 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 lovia_usage = ["static/*"]
-
-# pytest and ruff are configured once, in the repository's pyproject.toml;
-# this only names the package first-party for import sorting.
-[tool.ruff]
-extend = "../pyproject.toml"
-
-[tool.ruff.lint.isort]
-known-first-party = ["lovia_usage"]
