@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from lovia.testing import call, text
+
 from lovia_bookmarks.app import excerpt, locate
 from lovia_bookmarks.store import Store
 
