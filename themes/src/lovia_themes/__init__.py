@@ -1,7 +1,8 @@
 """Colour themes for lovia web: whole palettes, each in light and dark.
 
-All of it is on the page: a stylesheet that sets lovia's public tokens under
-``<html data-lv-pack="…">``, and a script with the picker. Nothing runs here.
+All of it is on the page: a script that registers the palettes, picked in
+Settings → Appearance, and a stylesheet that sets lovia's public tokens under
+``data-lv-palette``. Nothing runs here.
 """
 
 from __future__ import annotations
@@ -13,10 +14,10 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from lovia.web.extensions import Extension, ExtensionContext
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
-#: The first lovia that links an extension's stylesheets (``Extension(styles=)``).
-REQUIRES_LOVIA = (0, 9, 446)
+#: The first lovia with palettes (``lovia.registerPalette``).
+REQUIRES_LOVIA = (0, 9, 456)
 
 
 def _check_lovia() -> None:
