@@ -12,7 +12,7 @@ import pytest
 from fake_ilink import FakeILink
 from lovia.testing import text
 
-from lovia_weixin.bridge import Bridge
+from lovia_weixin.bridge import WeChat
 
 playwright = pytest.importorskip("playwright.async_api")
 
@@ -47,7 +47,7 @@ async def _shot(page: Any, name: str) -> None:
 async def test_the_page_connects_and_disconnects(
     lovia_web: Any,
     fake: FakeILink,
-    bridges: list[Bridge],
+    wechats: list[WeChat],
     script: list[Any],
     until: Any,
     browser: Any,
@@ -109,12 +109,12 @@ async def test_the_page_connects_and_disconnects(
     assert "上次消息 刚刚" in await card.inner_text()
     await _shot(page, f"3-connected-{scheme}")
 
-    bridges[-1].store.state.pause_until = time.time() + 1800
+    wechats[-1].store.state.pause_until = time.time() + 1800
     await page.reload(wait_until="domcontentloaded")
     await card.get_by_text("微信要求暂停，").wait_for()
     assert await card.get_by_text("已连接").count() == 0
     await _shot(page, f"3-paused-{scheme}")
-    bridges[-1].store.state.pause_until = None
+    wechats[-1].store.state.pause_until = None
 
     await page.reload(wait_until="domcontentloaded")
     await link.click()
@@ -127,7 +127,7 @@ async def test_the_page_connects_and_disconnects(
     assert (await served.client.get("/ext/weixin/status")).json() == {"state": "disconnected"}
 
     # An error shows its reason above the button.
-    bridges[-1]._error = "拿不到二维码，请检查网络后重试。"
+    wechats[-1]._error = "拿不到二维码，请检查网络后重试。"
     await page.reload(wait_until="domcontentloaded")
     await card.get_by_text("拿不到二维码，请检查网络后重试。").wait_for()
     await _shot(page, f"1-error-{scheme}")

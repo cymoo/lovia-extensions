@@ -8,6 +8,7 @@ from typing import Any
 
 import httpx
 import pytest
+from lovia.web import bridge as core
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -27,28 +28,29 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> FakeILink:
     )
     for name, seconds in {
         "batch_window": 0.3,
-        "typing_interval": 0.05,
         "qr_poll_gap": 0.01,
         "retry_delay": 0.01,
         "backoff_delay": 0.05,
         "pause_seconds": 0.4,
     }.items():
-        monkeypatch.setattr(bridge_module.Bridge, name, seconds)
+        monkeypatch.setattr(bridge_module.WeChat, name, seconds)
+    for name, seconds in {"typing_interval": 0.05, "retry_delay": 0.01}.items():
+        monkeypatch.setattr(core.Bridge, name, seconds)
     return server
 
 
 @pytest.fixture
-def bridges(monkeypatch: pytest.MonkeyPatch) -> list[bridge_module.Bridge]:
-    """Each bridge an entry point builds, newest last."""
+def wechats(monkeypatch: pytest.MonkeyPatch) -> list[bridge_module.WeChat]:
+    """Each :class:`WeChat` an entry point builds, newest last."""
     from lovia_weixin import app as app_module
 
-    made: list[bridge_module.Bridge] = []
+    made: list[bridge_module.WeChat] = []
 
-    def record(*args: Any, **kwargs: Any) -> bridge_module.Bridge:
-        made.append(bridge_module.Bridge(*args, **kwargs))
+    def record(*args: Any, **kwargs: Any) -> bridge_module.WeChat:
+        made.append(bridge_module.WeChat(*args, **kwargs))
         return made[-1]
 
-    monkeypatch.setattr(app_module, "Bridge", record)
+    monkeypatch.setattr(app_module, "WeChat", record)
     return made
 
 
@@ -56,7 +58,7 @@ def bridges(monkeypatch: pytest.MonkeyPatch) -> list[bridge_module.Bridge]:
 async def served(
     lovia_web: Callable[..., Any],
     fake: FakeILink,
-    bridges: list[bridge_module.Bridge],
+    wechats: list[bridge_module.WeChat],
     tmp_path: Path,
 ) -> Any:
     """lovia web with the extension, already bound to the owner's WeChat."""

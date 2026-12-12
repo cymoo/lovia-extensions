@@ -1,23 +1,21 @@
-"""The bridge: one WeChat account on one side, lovia's HTTP API on the other.
+"""WeChat's side of the bridge: one WeChat account on one side,
+:class:`lovia.web.bridge.Bridge` on the other.
 
-It logs the account in with a QR code, long-polls its messages, and gives
-each to the owner's lovia chat through ``ctx.api`` — as the web composer
-would: a first message starts a run, one that finds a run live steers it.
-The run's answers, approval requests and questions go back as WeChat
-messages.
+It logs the account in with a QR code, long-polls its messages, turns each
+of the owner's into text and files for lovia's bridge, and draws what comes
+back as plain WeChat text. Which chat a message goes to, following the run,
+``/new``, ``/stop``, approvals and questions are lovia's bridge's.
 
-All state lives on one :class:`Bridge`, which the extension's routes,
+All state lives on one :class:`WeChat`, which the extension's routes,
 lifespan and tool share.
 """
 
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import mimetypes
 import time
-import uuid
 from collections.abc import AsyncIterator, Coroutine
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
@@ -26,6 +24,7 @@ from typing import Any
 
 import httpx
 import segno
+from lovia.web.bridge import Ask, Bridge, File, Notice, Text, Typing
 
 from . import ilink
 from .ilink import ILink, ILinkError
@@ -36,6 +35,22 @@ log = logging.getLogger("lovia_weixin")
 
 QR_REFRESHES = 3
 HELP = "可以发的指令：\n/new 开新对话\n/stop 停止回答\n/help 看这份说明"
+UNHEARD = "这条语音没能转成文字，请发文字。"
+
+#: lovia's bridge's notices, in this extension's words; ``{}`` is the detail.
+NOTICES = {
+    "new_chat": "已开新对话。",
+    "stopped": "已停止。",
+    "idle": "现在没有在进行的回答。",
+    "empty": "这条消息里没有能读的内容。",
+    "error": "出错了：{}",
+    "file_unread": "没能从微信取到这个文件：{}",
+    "file_too_large": "文件太大：{}",
+    "file_unsupported": "这种文件收不了：{}",
+    "file_failed": "没存下来：{}",
+}
+
+_MEDIA = {ilink.ITEM_IMAGE: "image", ilink.ITEM_FILE: "file", ilink.ITEM_VIDEO: "video"}
 
 
 def new_http_client() -> httpx.AsyncClient:
@@ -57,43 +72,23 @@ class _Login:
 
 
 @dataclass
-class _Pending:
-    """What the next reply from a peer answers."""
-
-    kind: str  # "approval" | "question"
-    session_id: str
-    call_id: str
-    #: A question's choices: a bare number in reply picks one.
-    options: list[str] = field(default_factory=list)
-
-
-@dataclass
-class _Run:
-    """One followed stream."""
-
-    waiting: bool = False  # on the person: no typing meanwhile
-    done: bool = False
-    suspended: bool = False
-    error: dict[str, Any] | None = None
-
-
-@dataclass
 class _Peer:
     id: str
-    queue: asyncio.Queue[list[dict[str, Any]]] = field(default_factory=asyncio.Queue)
-    worker: asyncio.Task[None] | None = None
-    busy: bool = False  # the worker has a batch in hand
     #: Images still inside their quiet window.
     open: list[dict[str, Any]] = field(default_factory=list)
     timer: asyncio.TimerHandle | None = None
-    follower: asyncio.Task[None] | None = None
-    pending: _Pending | None = None
-    #: The last answer relayed: a replay of it is not sent twice.
-    said: str | None = None
-    answered: set[str] = field(default_factory=set)
     ticket: str = ""
     ticket_at: float = 0.0  # when to ask for the typing ticket again
     ticket_retry: float = 2.0
+
+
+@dataclass(frozen=True)
+class _Upload:
+    """A file the assistant sends, through :meth:`Bridge.post`."""
+
+    name: str
+    data: bytes
+    caption: str
 
 
 def qr_data_url(content: str) -> str:
@@ -101,13 +96,14 @@ def qr_data_url(content: str) -> str:
     return str(segno.make(content, error="m").svg_data_uri(scale=6, border=2))
 
 
-def _is_command(message: dict[str, Any]) -> bool:
+def _command(message: dict[str, Any]) -> str | None:
+    """``/new``, ``/stop`` or ``/help``, when the message is one."""
     items = message.get("item_list") or []
-    return (
-        len(items) == 1
-        and items[0].get("type") == ilink.ITEM_TEXT
-        and str((items[0].get("text_item") or {}).get("text") or "").lstrip().startswith("/")
-    )
+    if len(items) != 1 or items[0].get("type") != ilink.ITEM_TEXT:
+        return None
+    words = str((items[0].get("text_item") or {}).get("text") or "").split()
+    command = words[0].lower() if words else ""
+    return command if command in ("/new", "/stop", "/help") else None
 
 
 def _is_images(message: dict[str, Any]) -> bool:
@@ -115,62 +111,38 @@ def _is_images(message: dict[str, Any]) -> bool:
     return bool(items) and all(i.get("type") == ilink.ITEM_IMAGE for i in items)
 
 
-def _image_name(data: bytes) -> str:
-    if data.startswith(b"\x89PNG"):
-        return "image.png"
-    if data.startswith(b"GIF8"):
-        return "image.gif"
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return "image.webp"
-    return "image.jpg"
+def _quoted(item: dict[str, Any]) -> str:
+    """The message a text replies to, as a line above it."""
+    ref = item.get("ref_msg") or {}
+    quoted = str(
+        ((ref.get("message_item") or {}).get("text_item") or {}).get("text")
+        or ref.get("title")
+        or ""
+    ).strip()
+    return f"「引用：{quoted}」\n" if quoted else ""
 
 
-def _summary(arguments: str, limit: int = 300) -> str:
-    """A tool call's arguments, short enough to read in a chat bubble."""
-    try:
-        args = json.loads(arguments)
-    except ValueError:
-        args = arguments
-    if isinstance(args, dict):
-        lines = [
-            f"{k}: {v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)}"
-            for k, v in args.items()
-        ]
-        said = "\n".join(lines)
+def _drawn(ask: Ask) -> str:
+    """An open request as WeChat text: :attr:`Ask.text`, in Chinese."""
+    if ask.kind == "approval":
+        lines = [f"需要你同意：{ask.title}", ask.detail, ask.reason, "回复 1 同意，2 拒绝"]
     else:
-        said = str(args)
-    return said if len(said) <= limit else said[: limit - 1] + "…"
+        question = ask.title or "助手有个问题要问你。"
+        lines = [question, *(f"{n}. {o}" for n, o in enumerate(ask.options, 1))]
+        lines.append("回复序号，或直接回答。" if ask.options else "直接回复即可。")
+    return "\n".join(line for line in lines if line)
 
 
-async def _sse(response: httpx.Response) -> AsyncIterator[tuple[str, dict[str, Any]]]:
-    event = ""
-    async for line in response.aiter_lines():
-        if line.startswith("event:"):
-            event = line[6:].strip()
-        elif line.startswith("data:") and event:
-            try:
-                data = json.loads(line[5:])
-            except ValueError:
-                continue
-            if isinstance(data, dict):
-                yield event, data
+def _notice(notice: Notice) -> str:
+    words = NOTICES.get(notice.code)
+    if words is None:
+        return notice.text
+    return words.format(notice.detail) if notice.detail else words.replace("：{}", "。")
 
 
-def _api_error(response: httpx.Response) -> tuple[str, str]:
-    """An API error's ``(code, message)``, whatever shape it came in."""
-    try:
-        detail = response.json().get("detail")
-    except (ValueError, AttributeError):
-        detail = None
-    if isinstance(detail, dict):
-        return str(detail.get("code") or ""), str(detail.get("message") or "")
-    return "", f"HTTP {response.status_code}"
-
-
-class Bridge:
+class WeChat:
     # Timings, in seconds; tests shorten them.
     batch_window = 3.0
-    typing_interval = 5.0
     qr_poll_gap = 1.0
     login_timeout = 480.0
     retry_delay = 2.0
@@ -178,8 +150,9 @@ class Bridge:
     pause_seconds = 3600.0
 
     def __init__(self, data: Path, api: httpx.AsyncClient) -> None:
-        self.api = api
         self.store = Store(data)
+        # No buttons, and only answers: a typed number answers a request.
+        self.bridge = Bridge(api, data, self._send, interim=False, typed=True)
         self.account: Account | None = self.store.account()
         self.http: httpx.AsyncClient | None = None
         self._login: _Login | None = None
@@ -187,62 +160,40 @@ class Bridge:
         self._poller: asyncio.Task[None] | None = None
         self._peers: dict[str, _Peer] = {}
         self._tasks: set[asyncio.Task[Any]] = set()
-        #: Whether lovia's lifecycle events are being read (not yet in the
-        #: first moments after a start: the server listens after the lifespan).
-        self.watching = False
 
     # ------------------------------------------------------------ lifecycle -
 
     @asynccontextmanager
     async def lifespan(self, app: Any) -> AsyncIterator[None]:
         self.http = new_http_client()
-        if self.account is not None:
-            self._start_poller()
-        if self.api is not None:
-            self._spawn(self._watch())
         try:
-            yield
+            async with self.bridge:
+                if self.account is not None:
+                    self._start_poller()
+                try:
+                    yield
+                finally:
+                    await self._stop_login()
+                    await self._stop_poller()
+                    for task in list(self._tasks):
+                        task.cancel()
+                    await asyncio.gather(*self._tasks, return_exceptions=True)
+                    self._drop_peers()
         finally:
-            await self._stop_login()
-            await self._stop_poller()
-            for task in list(self._tasks):
-                task.cancel()
-            await asyncio.gather(*self._tasks, return_exceptions=True)
-            for peer in self._peers.values():
-                if peer.timer is not None:
-                    peer.timer.cancel()
-            self._peers.clear()
             await self.http.aclose()
             self.http = None
-
-    async def _watch(self) -> None:
-        """Follow the runs lovia starts in a WeChat chat by itself — a
-        schedule's fire, a background task's report — so their answers reach
-        WeChat too. A run a person started from the page is the page's."""
-        while True:
-            try:
-                async with self.api.stream("GET", "/api/events") as res:
-                    self.watching = res.status_code < 400
-                    async for event, data in _sse(res):
-                        if event != "run_started" or data.get("source") == "user":
-                            continue
-                        session_id = str(data.get("session_id") or "")
-                        peer_id = self.peer_of(session_id)
-                        if peer_id is None:
-                            continue
-                        peer = self._peer(peer_id)
-                        if peer.follower is None or peer.follower.done():
-                            self._reconnect(peer, session_id)
-            except httpx.HTTPError as exc:
-                log.debug("lost lovia's events: %s", type(exc).__name__)
-            self.watching = False
-            await asyncio.sleep(self.retry_delay)
 
     def _spawn(self, coro: Coroutine[Any, Any, None]) -> asyncio.Task[None]:
         task = asyncio.get_running_loop().create_task(coro)
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
         return task
+
+    def _drop_peers(self) -> None:
+        for peer in self._peers.values():
+            if peer.timer is not None:
+                peer.timer.cancel()
+        self._peers.clear()
 
     def _link(self) -> ILink:
         assert self.http is not None
@@ -269,7 +220,7 @@ class Bridge:
                 out["pause_until"] = state.pause_until
             if state.last_message_at is not None:
                 out["last_message_at"] = state.last_message_at
-            if session_id := state.chats.get(self.account.owner):
+            if session_id := self.bridge.chat_of(self.account.owner):
                 out["session_id"] = session_id
         elif self._error:
             out["state"] = "error"
@@ -406,8 +357,9 @@ class Bridge:
         previous = self.account
         await self._stop_poller()
         if previous is None or (previous.bot_id, previous.owner) != (bot_id, owner):
-            # Another bot's cursor and tokens mean nothing to this one.
+            # Another bot's cursor, tokens and chats mean nothing to this one.
             self.store.forget()
+            await self.bridge.forget()
         self.store.state.pause_until = None
         self.store.save_account(account)
         self.store.save()
@@ -420,13 +372,8 @@ class Bridge:
         """Forget the account, its chats' mapping included, and stop."""
         await self._stop_login()
         await self._stop_poller()
-        for peer in self._peers.values():
-            if peer.timer is not None:
-                peer.timer.cancel()
-            for task in (peer.worker, peer.follower):
-                if task is not None:
-                    task.cancel()
-        self._peers.clear()
+        self._drop_peers()
+        await self.bridge.forget()
         self.account = None
         self._error = None
         self.store.forget()
@@ -513,11 +460,10 @@ class Bridge:
         peer = self._peers.get(peer_id)
         if peer is None:
             peer = self._peers[peer_id] = _Peer(peer_id)
-            peer.worker = self._spawn(self._work(peer))
         return peer
 
     def _receive(self, message: dict[str, Any]) -> None:
-        """Sort one update: who sent it, and when its turn starts."""
+        """Sort one update: who sent it, and when it goes to lovia."""
         account = self.account
         sender = str(message.get("from_user_id") or "")
         if account is None or message.get("message_type") == ilink.MESSAGE_BOT:
@@ -540,48 +486,24 @@ class Bridge:
             loop = asyncio.get_running_loop()
             peer.timer = loop.call_later(self.batch_window, self._flush, peer)
             return
-        if _is_command(message):
+        if command := _command(message):
             self._flush(peer)
-            peer.queue.put_nowait([message])
+            if command == "/help":
+                self._say(peer.id, HELP)
+            else:
+                self.bridge.receive(peer.id, command)
             return
         peer.open.append(message)
         self._flush(peer)
 
     def _flush(self, peer: _Peer) -> None:
+        """Give lovia what the peer sent, as one message."""
         if peer.timer is not None:
             peer.timer.cancel()
             peer.timer = None
-        if peer.open:
-            batch, peer.open = peer.open, []
-            peer.queue.put_nowait(batch)
-
-    async def _work(self, peer: _Peer) -> None:
-        """A peer's messages, one batch at a time, in order."""
-        while True:
-            batch = await peer.queue.get()
-            peer.busy = True
-            try:
-                await self._handle(peer, batch)
-            except asyncio.CancelledError:
-                raise
-            except Exception:
-                log.exception("could not handle a message")
-                await self._say(peer, "出错了，这条消息没处理成。")
-            finally:
-                peer.busy = False
-
-    async def _handle(self, peer: _Peer, batch: list[dict[str, Any]]) -> None:
-        if len(batch) == 1 and _is_command(batch[0]):
-            words = str(batch[0]["item_list"][0]["text_item"]["text"]).split()
-            command = words[0].lower() if words else ""
-            if command == "/new":
-                return await self._new_chat(peer)
-            if command == "/stop":
-                return await self._stop_run(peer)
-            if command == "/help":
-                return await self._say(peer, HELP)
+        batch, peer.open = peer.open, []
         texts: list[str] = []
-        media: list[tuple[str, dict[str, Any]]] = []
+        files: list[File] = []
         for message in batch:
             for item in message.get("item_list") or []:
                 kind = item.get("type")
@@ -589,348 +511,82 @@ class Bridge:
                     if said := str((item.get("text_item") or {}).get("text") or ""):
                         texts.append(_quoted(item) + said)
                 elif kind == ilink.ITEM_VOICE:
+                    # WeChat's voice is SILK, which no transcriber reads: its
+                    # own transcript, or nothing.
                     if said := str((item.get("voice_item") or {}).get("text") or ""):
                         texts.append(said)
                     else:
-                        await self._say(peer, "这条语音没能转成文字，请发文字。")
-                elif kind == ilink.ITEM_IMAGE:
-                    media.append(("image", item))
-                elif kind == ilink.ITEM_FILE:
-                    media.append(("file", item))
-                elif kind == ilink.ITEM_VIDEO:
-                    media.append(("video", item))
+                        self._say(peer.id, UNHEARD)
+                elif kind in _MEDIA:
+                    files.append(self._file(item, _MEDIA[kind]))
         said = "\n".join(texts).strip()
-        if not said and not media:
-            return
-        pending = peer.pending
-        if pending is not None and not media:
-            if pending.kind == "approval" and said in ("1", "2"):
-                return await self._decide(peer, pending, approve=said == "1")
-            if pending.kind == "question" and await self._answer(peer, pending, said):
-                return
-        session_id = self._chat(peer)
-        attachments = [
-            found
-            for kind, item in media
-            if (found := await self._attach(peer, session_id, kind, item)) is not None
-        ]
-        if said or attachments:
-            await self._deliver(peer, session_id, said, attachments)
+        if said or files:
+            self.bridge.receive(peer.id, said, files)
 
-    def _chat(self, peer: _Peer) -> str:
-        chats = self.store.state.chats
-        if peer.id not in chats:
-            chats[peer.id] = uuid.uuid4().hex
-            self.store.save()
-        return chats[peer.id]
-
-    async def _attach(
-        self, peer: _Peer, session_id: str, kind: str, item: dict[str, Any]
-    ) -> dict[str, Any] | None:
-        """Bring one media item over as a chat attachment."""
-        name = {"image": "image.jpg", "video": "video.mp4"}.get(kind) or str(
+    def _file(self, item: dict[str, Any], kind: str) -> File:
+        # WeChat does not say an image's type: with no extension, lovia's
+        # bridge names it from its bytes.
+        name = {"image": "image", "video": "video.mp4"}.get(kind) or str(
             (item.get("file_item") or {}).get("file_name") or "file.bin"
         )
-        try:
+
+        async def read() -> bytes:
             media, key = ilink.media_key(item, kind)
-            data = await self._link().download(media, key=key)
-        except (httpx.HTTPError, ILinkError, ValueError) as exc:
-            log.warning("could not download a %s: %s", kind, exc)
-            await self._say(peer, f"没能从微信取到这个文件：{name}")
-            return None
-        if kind == "image":
-            name = _image_name(data)
-        mime = mimetypes.guess_type(name)[0] or "application/octet-stream"
-        res = await self.api.post(
-            f"/api/sessions/{session_id}/attachments", files={"file": (name, data, mime)}
-        )
-        if res.status_code >= 400:
-            code, message = _api_error(res)
-            why = {
-                "file_too_large": "文件太大",
-                "unsupported_file_type": "这种文件收不了",
-            }.get(code, message or "没存下来")
-            await self._say(peer, f"{why}：{name}")
-            return None
-        saved = res.json()
-        return {"name": saved["name"], "mime": saved["mime"], "kind": saved["kind"]}
+            return await self._link().download(media, key=key)
 
-    # ---------------------------------------------------------------- chats -
-
-    async def _deliver(
-        self, peer: _Peer, session_id: str, said: str, attachments: list[dict[str, Any]]
-    ) -> None:
-        """Give the chat a message: steer its live run, else start one."""
-        body: dict[str, Any] = {"session_id": session_id, "message": said}
-        if attachments:
-            body["attachments"] = attachments
-        follower = peer.follower
-        if follower is not None and not follower.done():
-            res = await self.api.post("/api/chat/inject", json=body)
-            if res.status_code < 400 and res.json().get("accepted"):
-                return
-            if res.status_code >= 400:
-                return await self._say(peer, f"出错了：{_api_error(res)[1]}")
-            # The run ended as the message came: let its answer out first.
-            with suppress(asyncio.TimeoutError):
-                await asyncio.wait_for(asyncio.shield(follower), 10)
-        # Read by lovia only when this message makes the chat; ignored after.
-        body.update(self.store.state.carried.get(peer.id, {}))
-        self._follow(peer, session_id, "/api/chat/stream", json=body)
-
-    def _follow(self, peer: _Peer, session_id: str, path: str, **request: Any) -> None:
-        peer.follower = self._spawn(self._stream(peer, session_id, path, request))
-
-    async def _stream(
-        self, peer: _Peer, session_id: str, path: str, request: dict[str, Any]
-    ) -> None:
-        """Follow one run of the chat to its end, relaying what it says."""
-        run = _Run()
-        typing = self._spawn(self._typing(peer, run))
-        try:
-            drops = waits = 0
-            while True:
-                code = message = ""
-                async with self.api.stream("POST", path, **request) as res:
-                    if res.status_code < 400:
-                        async for event, data in _sse(res):
-                            await self._on_event(peer, session_id, run, event, data)
-                    else:
-                        await res.aread()
-                        code, message = _api_error(res)
-                if not code:
-                    if run.done or run.suspended or run.error is not None or drops >= 5:
-                        break
-                    # The server drops a reader that fell behind; the run goes
-                    # on. Reconnecting replays what the turn has said so far.
-                    drops += 1
-                    path, request = "/api/chat/reconnect", {"params": {"session_id": session_id}}
-                elif code == "run_stopping" and waits < 20:
-                    waits += 1  # a stop still winding down: soon
-                    await asyncio.sleep(0.5)
-                elif path == "/api/chat/reconnect":
-                    # The run ended before this got back to it: its answer
-                    # is in the chat.
-                    run.done = True
-                    found = await self.api.get(f"/api/sessions/{session_id}")
-                    if found.status_code < 400:
-                        await self._catch_up(peer, found.json().get("entries") or [])
-                    break
-                else:
-                    run.done = True
-                    await self._say(peer, f"出错了：{message}")
-                    break
-        except httpx.HTTPError as exc:
-            log.warning("lost the chat's stream: %s", type(exc).__name__)
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            log.exception("could not follow the run")
-        finally:
-            typing.cancel()
-            with suppress(Exception):
-                await self._stop_typing(peer)
-        if run.suspended:
-            return  # its card still waits for an answer
-        pending = peer.pending
-        if pending is not None and pending.session_id == session_id:
-            peer.pending = None
-        error = run.error
-        if not run.done and error is not None and error.get("code") != "cancelled":
-            await self._say(peer, f"出错了：{error.get('message') or error.get('code')}")
-
-    async def _on_event(
-        self, peer: _Peer, session_id: str, run: _Run, event: str, data: dict[str, Any]
-    ) -> None:
-        if event != "error":
-            run.error = None  # the last one was a tool's: the run went on
-        if event == "message_completed":
-            # A turn that calls no tool is an answer; a steer may follow it
-            # with more turns, so each is sent as it comes.
-            peer.said = None  # live: the same words twice are two answers
-            await self._catch_up(peer, [data.get("message") or {}])
-        elif event == "snapshot":
-            await self._catch_up(peer, data.get("entries") or [])
-        elif event == "approval_required":
-            if data.get("granted"):
-                return
-            call_id = str(data.get("id") or "")
-            peer.pending = _Pending("approval", session_id, call_id)
-            run.waiting = True
-            lines = [f"需要你同意：{data.get('name')}", _summary(str(data.get("arguments") or ""))]
-            if reason := data.get("reason"):
-                lines.append(str(reason))
-            lines.append("回复 1 同意，2 拒绝")
-            await self._say(peer, "\n".join(lines))
-        elif event == "approval_resolved":
-            pending = peer.pending
-            if pending and pending.kind == "approval" and pending.call_id == data.get("id"):
-                peer.pending = None
-            run.waiting = False
-        elif event == "tool_call" and data.get("name") == "ask_human":
-            call_id = str(data.get("id") or "")
-            if call_id in peer.answered:  # asked again by a resumed run
-                return
-            said, options = _question(str(data.get("arguments") or ""))
-            peer.pending = _Pending("question", session_id, call_id, options)
-            run.waiting = True
-            await self._say(peer, said)
-        elif event == "tool_result":
-            pending = peer.pending
-            if pending and pending.kind == "question" and pending.call_id == data.get("id"):
-                peer.pending = None
-                run.waiting = False
-        elif event == "suspended":
-            run.suspended = True
-        elif event == "error":
-            run.error = data
-        elif event == "done":
-            run.done = True
-            output = data.get("output")
-            if output is None or output == peer.said:
-                return
-            if not isinstance(output, str):
-                output = json.dumps(output, ensure_ascii=False, indent=2)
-            if output.strip():
-                await self._say(peer, output, markdown=not data.get("direct"))
-
-    async def _catch_up(self, peer: _Peer, entries: list[dict[str, Any]]) -> None:
-        """Send the answer among ``entries`` that WeChat has not had: an
-        assistant turn with no tool call, after the last thing the user said."""
-        tail: list[dict[str, Any]] = []
-        for entry in entries:
-            tail = [] if entry.get("role") == "user" else [*tail, entry]
-        for entry in tail:
-            content = entry.get("content")
-            if (
-                entry.get("role") == "assistant"
-                and not entry.get("tool_calls")
-                and isinstance(content, str)
-                and content.strip()
-                and content != peer.said
-            ):
-                peer.said = content
-                await self._say(peer, content, markdown=True)
-
-    async def _decide(self, peer: _Peer, pending: _Pending, *, approve: bool) -> None:
-        res = await self.api.post(
-            "/api/chat/approve",
-            json={
-                "session_id": pending.session_id,
-                "call_id": pending.call_id,
-                "decision": "approve" if approve else "deny",
-            },
-        )
-        if peer.pending is pending:
-            peer.pending = None
-        if res.status_code >= 400:
-            return await self._say(peer, "这个请求已经不在等回复了。")
-        peer.answered.add(pending.call_id)
-        if res.json().get("resumed"):
-            self._reconnect(peer, pending.session_id)
-
-    async def _answer(self, peer: _Peer, pending: _Pending, said: str) -> bool:
-        """Answer the chat's question; false when it no longer waits."""
-        if said.isdigit() and 0 < int(said) <= len(pending.options):
-            said = pending.options[int(said) - 1]
-        res = await self.api.post(
-            "/api/chat/answer", json={"session_id": pending.session_id, "answer": said}
-        )
-        if peer.pending is pending:
-            peer.pending = None
-        if res.status_code >= 400:
-            return False
-        peer.answered.add(pending.call_id)
-        if res.json().get("resumed"):
-            self._reconnect(peer, pending.session_id)
-        return True
-
-    def _reconnect(self, peer: _Peer, session_id: str) -> None:
-        # A run with no client attached: one an answer resumed, or one lovia
-        # started. Whoever hears of it first follows it; nobody twice.
-        if peer.follower is not None and not peer.follower.done():
-            return
-        self._follow(peer, session_id, "/api/chat/reconnect", params={"session_id": session_id})
-
-    async def _new_chat(self, peer: _Peer) -> None:
-        self._flush(peer)
-        if peer.follower is not None:
-            # The old chat's run goes on in lovia; WeChat stops hearing it.
-            peer.follower.cancel()
-            peer.follower = None
-        peer.pending = None
-        state = self.store.state
-        old = state.chats.get(peer.id)
-        # The new chat works where the old one did, as freely: a mode set on
-        # the page once holds for every WeChat chat after it.
-        settings: dict[str, str] = {}
-        if old is not None:
-            with suppress(httpx.HTTPError, ValueError):
-                res = await self.api.get(f"/api/sessions/{old}")
-                if res.status_code < 400:
-                    found = res.json()
-                    settings = {
-                        key: found[key]
-                        for key in ("workspace_mode", "workspace_root")
-                        if found.get(key)
-                    }
-        state.chats[peer.id] = uuid.uuid4().hex
-        if settings:
-            state.carried[peer.id] = settings
-        else:
-            state.carried.pop(peer.id, None)
-        self.store.save()
-        await self._say(peer, "已开新对话。")
-
-    async def _stop_run(self, peer: _Peer) -> None:
-        session_id = self.store.state.chats.get(peer.id)
-        live = peer.pending is not None or (peer.follower is not None and not peer.follower.done())
-        if session_id is not None:
-            await self.api.post("/api/chat/cancel", params={"session_id": session_id})
-        if peer.follower is not None:
-            # Whatever the stopped run still says is not for WeChat.
-            peer.follower.cancel()
-            peer.follower = None
-        peer.pending = None
-        await self._say(peer, "已停止。" if live else "现在没有在进行的回答。")
+        return File(name, read)
 
     # ------------------------------------------------------------- outbound -
 
-    async def _say(self, peer: _Peer, text: str, *, markdown: bool = False) -> None:
-        """Send text to a peer; a failure is logged, never raised."""
+    def _say(self, peer_id: str, words: str) -> None:
+        """Words of the extension's own, in order with the chat's."""
+
+        async def post() -> None:
+            try:
+                await self.bridge.post(peer_id, words)
+            except Exception as exc:
+                log.warning("could not send a message: %s", type(exc).__name__)
+
+        self._spawn(post())
+
+    async def _send(self, peer_id: str, out: object) -> None:
+        """What lovia's bridge sends the peer, drawn for WeChat."""
+        if isinstance(out, Typing):
+            with suppress(httpx.HTTPError, ILinkError, ValueError):
+                await self._typing(self._peer(peer_id), out.on)
+            return
+        if isinstance(out, _Upload):
+            return await self._upload(peer_id, out)
         if self.account is None or self._paused():
             return
-        token = self.store.state.context_tokens.get(peer.id)
-        try:
-            for part in split(to_plain(text) if markdown else text):
-                await self._link().send_text(peer.id, part, context_token=token)
-        except (httpx.HTTPError, ILinkError, ValueError) as exc:
-            log.warning("could not send a message: %s", exc)
+        if isinstance(out, Text):
+            words = to_plain(out.text) if out.markdown else out.text
+        elif isinstance(out, Ask) and out.outcome is None:
+            words = _drawn(out)
+        elif isinstance(out, Notice):
+            words = _notice(out)
+        elif isinstance(out, str):
+            words = out
+        else:
+            return  # a closed request: WeChat has no card to update
+        token = self.store.state.context_tokens.get(peer_id)
+        for part in split(words):
+            await self._link().send_text(peer_id, part, context_token=token)
 
-    async def _typing(self, peer: _Peer, run: _Run) -> None:
-        """Show "typing" while the run works, refreshed as WeChat lets it lapse."""
-        with suppress(httpx.HTTPError, ILinkError, ValueError):
+    async def _typing(self, peer: _Peer, on: bool) -> None:
+        if self.account is None or self._paused():
+            return
+        if on:
             await self._ticket(peer)
-        shown = False
-        while peer.ticket:
-            with suppress(httpx.HTTPError, ILinkError, ValueError):
-                if not run.waiting:
-                    await self._link().send_typing(peer.id, peer.ticket, ilink.TYPING)
-                    shown = True
-                elif shown:
-                    await self._stop_typing(peer)
-                    shown = False
-            await asyncio.sleep(self.typing_interval)
-
-    async def _stop_typing(self, peer: _Peer) -> None:
-        if peer.ticket and self.account is not None and not self._paused():
-            await self._link().send_typing(peer.id, peer.ticket, ilink.TYPING_CANCEL)
+        if peer.ticket:
+            status = ilink.TYPING if on else ilink.TYPING_CANCEL
+            await self._link().send_typing(peer.id, peer.ticket, status)
 
     async def _ticket(self, peer: _Peer) -> None:
         """The peer's typing ticket: kept a day, asked again sooner after a
         failure, backing off."""
         now = time.monotonic()
-        if now < peer.ticket_at or self._paused():
+        if now < peer.ticket_at:
             return
         peer.ticket_at = now + peer.ticket_retry
         peer.ticket_retry = min(peer.ticket_retry * 2, 3600.0)
@@ -940,73 +596,37 @@ class Bridge:
             peer.ticket = str(found.get("typing_ticket") or "")
             peer.ticket_at, peer.ticket_retry = now + 24 * 3600, 2.0
 
-    # ----------------------------------------------------------- for the tool -
-
-    def peer_of(self, session_id: str | None) -> str | None:
-        """The WeChat peer whose chat ``session_id`` is, if any."""
-        if session_id is None or self.account is None:
-            return None
-        for peer, chat in self.store.state.chats.items():
-            if chat == session_id:
-                return peer
-        return None
-
     async def send_file(self, peer_id: str, name: str, data: bytes, caption: str = "") -> None:
-        """Send ``data`` to a peer as an image, a video or a file, by its name."""
+        """Send ``data`` to a peer as an image, a video or a file, by its
+        name, after what the peer was told before it."""
+        await self.bridge.post(peer_id, _Upload(name, data, caption))
+
+    async def _upload(self, peer_id: str, out: _Upload) -> None:
         if self._paused():
             raise ILinkError("WeChat asked this bot to pause for now; try again later")
-        mime = mimetypes.guess_type(name)[0] or ""
+        mime = mimetypes.guess_type(out.name)[0] or ""
         link = self._link()
         token = self.store.state.context_tokens.get(peer_id)
         item: dict[str, Any]
         if mime.startswith("video/"):
-            up = await link.upload(data, to=peer_id, media_type=ilink.MEDIA_VIDEO)
+            up = await link.upload(out.data, to=peer_id, media_type=ilink.MEDIA_VIDEO)
             item = {
                 "type": ilink.ITEM_VIDEO,
                 "video_item": {"media": up.media(), "video_size": up.cipher_size},
             }
         elif mime.startswith("image/"):
-            up = await link.upload(data, to=peer_id, media_type=ilink.MEDIA_IMAGE)
+            up = await link.upload(out.data, to=peer_id, media_type=ilink.MEDIA_IMAGE)
             item = {
                 "type": ilink.ITEM_IMAGE,
                 "image_item": {"media": up.media(), "mid_size": up.cipher_size},
             }
         else:
-            up = await link.upload(data, to=peer_id, media_type=ilink.MEDIA_FILE)
+            up = await link.upload(out.data, to=peer_id, media_type=ilink.MEDIA_FILE)
             item = {
                 "type": ilink.ITEM_FILE,
-                "file_item": {"media": up.media(), "file_name": name, "len": str(up.size)},
+                "file_item": {"media": up.media(), "file_name": out.name, "len": str(up.size)},
             }
         # The caption goes first, as its own message, as the reference client's.
-        if caption.strip():
-            await link.send_text(peer_id, caption.strip(), context_token=token)
+        if out.caption.strip():
+            await link.send_text(peer_id, out.caption.strip(), context_token=token)
         await link.send_message(peer_id, item, context_token=token)
-
-
-def _quoted(item: dict[str, Any]) -> str:
-    """The message a text replies to, as a line above it."""
-    ref = item.get("ref_msg") or {}
-    quoted = str(
-        ((ref.get("message_item") or {}).get("text_item") or {}).get("text")
-        or ref.get("title")
-        or ""
-    ).strip()
-    return f"「引用：{quoted}」\n" if quoted else ""
-
-
-def _question(arguments: str) -> tuple[str, list[str]]:
-    """An ``ask_human`` call as a message, and its choices' labels."""
-    try:
-        args = json.loads(arguments)
-    except ValueError:
-        args = {}
-    if not isinstance(args, dict):
-        args = {}
-    lines = [str(args.get("question") or "助手有个问题要问你。")]
-    options = [
-        str(option.get("label") if isinstance(option, dict) else option)
-        for option in args.get("options") or []
-    ]
-    lines += [f"{n}. {label}" for n, label in enumerate(options, 1)]
-    lines.append("回复序号，或直接回答。" if options else "直接回复即可。")
-    return "\n".join(lines), options

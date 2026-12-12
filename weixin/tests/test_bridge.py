@@ -1,6 +1,8 @@
-"""The bridge end to end: the fake WeChat backend on one side, a real
+"""WeChat's side end to end: the fake WeChat backend on one side, a real
 ``lovia web`` with a scripted model on the other, the extension loaded by
-lovia's own loader in between."""
+lovia's own loader in between. Following runs, steering, ``/new``'s carried
+mode, suspended requests and the runs lovia starts itself are
+``lovia.web.bridge``'s, and tested there."""
 
 from __future__ import annotations
 
@@ -8,13 +10,11 @@ import asyncio
 import base64
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
-import pytest
 from fake_ilink import OWNER, STRANGER, FakeILink, aes_decrypt
 from lovia.testing import call, text
-
-from lovia_weixin.bridge import Bridge
 
 PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
@@ -107,42 +107,55 @@ async def test_text_in_and_out(served: Any, fake: FakeILink, script: list[Any], 
     assert status["state"] == "connected" and status["last_message_at"] > 0
 
 
+async def test_only_answers_are_sent(
+    served: Any, fake: FakeILink, script: list[Any], until: Any
+) -> None:
+    script += [replace(call("clock", {}), content="让我看看时间"), text("现在是下午")]
+    fake.says_text("几点了")
+    await until(lambda: fake.texts())
+    await _messages(served, await _chat(served))
+    assert fake.texts() == ["现在是下午"]
+
+
 async def test_a_long_answer_is_sent_in_parts(
     served: Any, fake: FakeILink, script: list[Any], until: Any
 ) -> None:
     answer = "\n\n".join(["段落" * 900] * 5)  # 9000 characters
     script.append(text(answer))
     fake.says_text("写长一点")
-    # So many deltas at once that lovia drops the reader: the bridge
-    # reconnects, and the answer still arrives, once.
     await until(lambda: len(fake.texts()) >= 3)
     assert all(len(part) <= 4000 for part in fake.texts())
     assert "\n\n".join(fake.texts()) == answer
 
 
-async def test_an_image_arrives_as_an_attachment(
+async def test_an_image_burst_arrives_as_one_message(
     served: Any, fake: FakeILink, script: list[Any], until: Any
 ) -> None:
     param, key = fake.put_media(PNG)
-    script.append(text("a tiny picture"))
+    plain, _ = fake.put_media(PNG)
+    script.append(text("two tiny pictures"))
     fake.says(
         {
             "type": 2,
             "image_item": {"aeskey": key.hex(), "media": {"encrypt_query_param": param}},
         }
     )
+    fake.cdn[plain] = PNG  # an image with no key was sent plain
+    fake.says({"type": 2, "image_item": {"media": {"encrypt_query_param": plain}}})
     # An image waits for its burst to end; text that follows joins it.
     fake.says_text("这是什么")
-    await until(lambda: fake.texts() == ["a tiny picture"])
+    await until(lambda: fake.texts() == ["two tiny pictures"])
 
     session_id = await _chat(served)
-    name = "image.png"
-    stored = await served.client.get(f"/api/sessions/{session_id}/attachments/{name}")
-    assert stored.status_code == 200 and stored.content == PNG  # decrypted on the way
     user = (await _messages(served, session_id))[0]
-    assert "这是什么" in json.dumps(user, ensure_ascii=False)
-    assert name in json.dumps(user, ensure_ascii=False)
-    assert len(await _messages(served, session_id)) == 2  # one turn, not two
+    said = json.dumps(user, ensure_ascii=False)
+    assert "这是什么" in said
+    # WeChat does not say the type: the name comes from the bytes.
+    for name in ("image.png", "image-1.png"):
+        assert name in said
+        stored = await served.client.get(f"/api/sessions/{session_id}/attachments/{name}")
+        assert stored.status_code == 200 and stored.content == PNG  # decrypted on the way
+    assert len(await _messages(served, session_id)) == 2  # one turn, not three
 
 
 async def test_a_file_arrives_under_its_name(
@@ -171,12 +184,24 @@ async def test_a_file_arrives_under_its_name(
     assert stored.content == b"a,b\n1,2\n"
 
 
+async def test_a_file_wechat_will_not_give_is_said(
+    served: Any, fake: FakeILink, script: list[Any], until: Any
+) -> None:
+    script.append(text("got the words"))
+    fake.says(
+        {"type": 1, "text_item": {"text": "看看这个"}},
+        {"type": 4, "file_item": {"file_name": "gone.pdf", "media": {}}},
+    )
+    await until(lambda: len(fake.texts()) == 2)
+    assert fake.texts() == ["没能从微信取到这个文件：gone.pdf", "got the words"]
+
+
 async def test_voice_uses_its_transcription(
     served: Any, fake: FakeILink, script: list[Any], until: Any
 ) -> None:
     fake.says({"type": 3, "voice_item": {"playtime": 900}})
     await until(lambda: fake.texts())
-    assert "语音" in fake.texts()[0]
+    assert fake.texts() == ["这条语音没能转成文字，请发文字。"]
     script.append(text("heard"))
     fake.says({"type": 3, "voice_item": {"text": "明天提醒我"}})
     await until(lambda: fake.texts()[-1] == "heard")
@@ -184,14 +209,8 @@ async def test_voice_uses_its_transcription(
     assert messages[0]["content"] == "明天提醒我"
 
 
-def _taken(bridges: list[Bridge]) -> bool:
-    """Whether the bridge has handled everything the owner sent so far."""
-    peer = bridges[-1]._peers.get(OWNER)
-    return peer is not None and peer.queue.empty() and not peer.open and not peer.busy
-
-
 async def test_an_approval_is_answered_with_1(
-    served: Any, fake: FakeILink, bridges: list[Bridge], script: list[Any], until: Any
+    served: Any, fake: FakeILink, script: list[Any], until: Any
 ) -> None:
     script += [call("shell", {"command": "rm -rf build"}), text("removed")]
     (served.workspace / "build").mkdir()
@@ -202,17 +221,12 @@ async def test_an_approval_is_answered_with_1(
     assert asked.endswith("回复 1 同意，2 拒绝")
     assert (served.workspace / "build").exists()
 
-    # Anything else is an ordinary message: steered in, and the card waits.
-    fake.says_text("等等，先别急")
-    await until(lambda: _taken(bridges))
-    runs = (await served.client.get("/api/runs")).json()
-    assert runs[0]["status"] == "blocked_on_approval"
-
     fake.says_text("1")
     await until(lambda: fake.texts()[-1] == "removed")
     assert not (served.workspace / "build").exists()
     contents = [m.get("content") for m in await _messages(served, await _chat(served))]
-    assert "等等，先别急" in contents and "1" not in contents
+    assert "1" not in contents
+    assert len(fake.texts()) == 2  # nothing said as the request closed
 
 
 async def test_an_approval_is_refused_with_2(
@@ -227,7 +241,7 @@ async def test_an_approval_is_refused_with_2(
     assert (served.workspace / "build").exists()
 
 
-async def test_a_question_is_answered_by_the_next_reply(
+async def test_a_question_is_answered_by_a_number(
     served: Any, fake: FakeILink, script: list[Any], until: Any
 ) -> None:
     script += [
@@ -237,71 +251,37 @@ async def test_a_question_is_answered_by_the_next_reply(
                 "question": "Which city?",
                 "options": [{"label": "Paris"}, {"label": "Rome"}],
             },
+            call_id="q1",
         ),
         text("Rome it is"),
+        call("ask_human", {"question": "When?"}, call_id="q2"),
+        text("Monday then"),
     ]
     fake.says_text("订票")
     await until(lambda: fake.texts())
-    assert fake.texts()[0].startswith("Which city?\n1. Paris\n2. Rome")
+    assert fake.texts()[0] == "Which city?\n1. Paris\n2. Rome\n回复序号，或直接回答。"
     fake.says_text("2")
     await until(lambda: fake.texts()[-1] == "Rome it is")
     messages = await _messages(served, await _chat(served))
     assert "Rome" in json.dumps(messages[-2])
 
-
-async def test_a_message_during_a_run_steers_it(
-    served: Any,
-    fake: FakeILink,
-    bridges: list[Bridge],
-    script: list[Any],
-    gated: Any,
-    until: Any,
-) -> None:
-    gate = gated(text("first answer"))
-    script += [gate, text("answer to both")]
-    fake.says_text("第一条")
-    session_id = await until(lambda: _session(served))
-    await until(lambda: gate.reached)
-    fake.says_text("第二条")
-    await until(lambda: len(fake.cursors) and fake.cursors[-1] == "2" and _taken(bridges))
-    gate.open()
-    await until(lambda: fake.texts() == ["first answer", "answer to both"])
-    # One run took both: no second run was started.
-    await _messages(served, session_id)
-    history = await served.client.get("/api/runs/history", params={"session_id": session_id})
-    assert len(history.json()) == 1
+    fake.says_text("再订一张")
+    await until(lambda: fake.texts()[-1] == "When?\n直接回复即可。")
+    fake.says_text("周一")
+    await until(lambda: fake.texts()[-1] == "Monday then")
 
 
-async def _session(served: Any) -> str | None:
-    status = (await served.client.get("/ext/weixin/status")).json()
-    return status.get("session_id")
+def test_a_question_with_no_words_is_drawn_in_chinese() -> None:
+    from lovia.web.bridge import Ask
+
+    from lovia_weixin.bridge import _drawn
+
+    assert _drawn(Ask(id="0a1b2c3d", kind="question", title="", typed=True)) == (
+        "助手有个问题要问你。\n直接回复即可。"
+    )
 
 
-async def test_new_keeps_the_mode_set_on_the_page(
-    served: Any, fake: FakeILink, script: list[Any], until: Any
-) -> None:
-    script += [text("one"), text("two")]
-    fake.says_text("first chat")
-    await until(lambda: fake.texts() == ["one"])
-    first = await _chat(served)
-    await _messages(served, first)
-    res = await served.client.patch(f"/api/sessions/{first}", json={"workspace_mode": "readonly"})
-    assert res.status_code == 200, res.text
-
-    fake.says_text("/new")
-    await until(lambda: len(fake.texts()) == 2)
-    fake.says_text("second chat")
-    await until(lambda: fake.texts()[-1] == "two")
-    second = await _chat(served)
-    assert second != first
-    await _messages(served, second)
-    made = (await served.client.get(f"/api/sessions/{second}")).json()
-    was = (await served.client.get(f"/api/sessions/{first}")).json()
-    assert made["workspace_mode"] == "readonly"
-    assert made["workspace_root"] == was["workspace_root"]
-
-
-async def test_new_and_stop(
+async def test_the_commands_are_said_in_chinese(
     served: Any, fake: FakeILink, script: list[Any], gated: Any, until: Any
 ) -> None:
     script.append(text("one"))
@@ -310,20 +290,17 @@ async def test_new_and_stop(
     first = await _chat(served)
 
     fake.says_text("/new")
-    await until(lambda: len(fake.texts()) == 2)
-    second = await _chat(served)
-    assert second != first
+    await until(lambda: fake.texts()[-1] == "已开新对话。")
+    assert await _chat(served) != first
 
     gate = gated(text("never said"))
     script.append(gate)
     fake.says_text("second chat")
     await until(lambda: gate.reached)
-    fake.says_text("/stop")
+    fake.says_text("/STOP")
     await until(lambda: fake.texts()[-1] == "已停止。")
     await until(lambda: _idle(served))
     gate.open()
-    assert len(await _messages(served, first)) == 2
-    assert (await _messages(served, second))[0]["content"] == "second chat"
 
     fake.says_text("/stop")
     await until(lambda: fake.texts()[-1] == "现在没有在进行的回答。")
@@ -375,15 +352,16 @@ async def test_send_weixin_file_reaches_wechat(
     fake.says_text("把报告发我")
     await until(lambda: fake.texts()[-1:] == ["sent both"])
 
+    # In order: the caption, the file, the image, then the answer.
+    assert [m["item_list"][0]["type"] for m in fake.sent] == [1, 4, 2, 1]
     assert fake.texts() == ["给你", "sent both"]
     file_item, image_item = (m["item_list"][0] for m in fake.sent if m["item_list"][0]["type"] != 1)
-    assert file_item["type"] == 4
     assert file_item["file_item"]["file_name"] == "report.pdf"
     assert file_item["file_item"]["len"] == str(len(b"%PDF-1.4 report"))
     media = file_item["file_item"]["media"]
     key = bytes.fromhex(base64.b64decode(media["aes_key"]).decode())
     assert aes_decrypt(fake.cdn[media["encrypt_query_param"]], key) == b"%PDF-1.4 report"
-    assert image_item["type"] == 2 and image_item["image_item"]["mid_size"] == 80
+    assert image_item["image_item"]["mid_size"] == 80
     kinds = sorted(u["media_type"] for u in fake.uploads.values())
     assert kinds == [1, 3]
 
@@ -435,71 +413,3 @@ async def test_a_restart_replays_nothing(
     await until(lambda: fake.texts() == ["one", "two"])
     assert await _chat(again) == first  # the same chat goes on
     assert len(await _messages(again, first)) == 4
-
-
-@pytest.fixture
-def suspend_soon(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A card nobody answers suspends its run at once, not after a minute."""
-    from lovia.web import default
-
-    monkeypatch.setattr(default, "SUSPEND_AFTER", 0.3)
-
-
-async def _waiting(served: Any) -> bool:
-    runs = (await served.client.get("/api/runs")).json()
-    return bool(runs) and runs[0]["status"] == "waiting"
-
-
-async def test_an_approval_answered_after_its_run_suspended(
-    suspend_soon: None, served: Any, fake: FakeILink, script: list[Any], until: Any
-) -> None:
-    script += [call("shell", {"command": "rm -rf build"}), text("removed")]
-    (served.workspace / "build").mkdir()
-    fake.says_text("清一下 build")
-    await until(lambda: fake.texts())
-    # Nobody answered in time: the run stopped at the card, and waits.
-    await until(lambda: _waiting(served))
-
-    fake.says_text("1")  # the answer resumes it, and its reply still arrives
-    await until(lambda: fake.texts()[-1] == "removed")
-    assert not (served.workspace / "build").exists()
-    assert len(fake.texts()) == 2
-
-
-async def test_a_question_answered_after_its_run_suspended(
-    suspend_soon: None, served: Any, fake: FakeILink, script: list[Any], until: Any
-) -> None:
-    script += [call("ask_human", {"question": "Which city?"}), text("Rome it is")]
-    fake.says_text("订票")
-    await until(lambda: fake.texts())
-    await until(lambda: _waiting(served))
-    fake.says_text("Rome")
-    await until(lambda: fake.texts()[-1] == "Rome it is")
-    assert fake.texts() == ["Which city?\n直接回复即可。", "Rome it is"]  # asked once
-
-
-async def test_a_run_lovia_starts_itself_reaches_wechat(
-    served: Any, fake: FakeILink, bridges: list[Bridge], script: list[Any], until: Any
-) -> None:
-    script.append(text("one"))
-    fake.says_text("hi")
-    await until(lambda: fake.texts() == ["one"])
-    session_id = await _chat(served)
-    await _messages(served, session_id)
-    await until(lambda: bridges[-1].watching)
-
-    # A schedule that continues the WeChat chat fires: no client started it.
-    made = await served.client.post(
-        "/api/schedules",
-        json={
-            "input": "daily report",
-            "session_id": session_id,
-            "trigger_kind": "every",
-            "trigger_expr": "3600",
-        },
-    )
-    assert made.status_code < 300, made.text
-    script.append(text("the report"))
-    fired = await served.client.post(f"/api/schedules/{made.json()['id']}/run")
-    assert fired.status_code < 300, fired.text
-    await until(lambda: fake.texts() == ["one", "the report"])
