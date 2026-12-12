@@ -4,8 +4,7 @@
 
 WeChat for [lovia web](https://github.com/cymoo/lovia): talk to your assistant
 from a WeChat chat. It uses WeChat's own ClawBot plugin (the iLink bot API):
-no public address, no third-party relay. **Status: beta, and not yet tried
-against WeChat's servers by the maintainers — see "Not verified" below.**
+no public address, no third-party relay. **Status: beta.**
 
 ## Install
 
@@ -58,10 +57,10 @@ Everything is in the extension's own directory,
 ## Not verified
 
 The protocol is ported from Tencent's
-[openclaw-weixin](https://github.com/Tencent/openclaw-weixin) (MIT) and tested
-against a fake server only. Guessed or unconfirmed: the client version sent
-(`3.0.0`), the 4000-character message limit, how the server treats Markdown,
-and group messages (ignored).
+[openclaw-weixin](https://github.com/Tencent/openclaw-weixin) (MIT); the
+maintainers have used it against WeChat's servers. Still guessed rather than
+confirmed: the client version sent (`3.0.0`), the 4000-character message
+limit, how the server treats Markdown, and group messages (ignored).
 
 ## Develop
 
