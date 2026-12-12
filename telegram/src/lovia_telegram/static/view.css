@@ -16,9 +16,67 @@
 .tg-card h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .tg-card p { margin: 0; }
 .tg-card form { display: flex; flex-direction: column; gap: 10px; margin: 0; }
-.tg-card .lv-dialog-input { margin: 0; width: 100%; box-sizing: border-box; font-family: var(--lv-mono); font-size: 13px; }
-.tg-card .lv-dialog-input::placeholder { font-family: var(--lv-sans); }
-.tg-card .lv-btn-primary { width: 100%; }
+/* Its own controls, drawn with the public tokens only: lovia's lv- classes
+   are internal. */
+.tg-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 9px 13px;
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius-sm);
+  outline: none;
+  background: var(--lv-bg);
+  color: var(--lv-ink);
+  caret-color: var(--lv-accent);
+  font-family: var(--lv-mono);
+  font-size: 13px;
+  transition: border-color var(--lv-t-fast), box-shadow var(--lv-t-fast), background var(--lv-t-fast);
+}
+.tg-input::placeholder { font-family: var(--lv-sans); }
+.tg-input:hover { border-color: var(--lv-border-strong); }
+.tg-input:focus {
+  border-color: var(--lv-muted);
+  background: var(--lv-surface);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lv-ink) 8%, transparent);
+}
+.tg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 14px;
+  border: 0;
+  border-radius: var(--lv-radius-sm);
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: background var(--lv-t-fast), color var(--lv-t-fast), border-color var(--lv-t-fast),
+    box-shadow var(--lv-t-fast), transform var(--lv-t-fast), opacity var(--lv-t-fast);
+}
+.tg-btn:focus-visible { outline: 2px solid var(--lv-muted); outline-offset: 2px; }
+.tg-primary {
+  width: 100%;
+  padding: 8px 18px;
+  background: var(--lv-ink);
+  color: var(--lv-bg);
+  font-size: 13.5px;
+  box-shadow: var(--lv-shadow-xs);
+}
+.tg-primary:hover { opacity: 0.92; box-shadow: var(--lv-shadow-sm); transform: translateY(-1px); }
+.tg-primary:active { transform: none; }
+.tg-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+.tg-ghost { color: var(--lv-muted); }
+.tg-ghost:hover { background: var(--lv-surface-2); color: var(--lv-ink); }
+.tg-danger { border: 1px solid var(--lv-danger-border); color: var(--lv-danger); font-size: 13px; }
+.tg-danger:hover {
+  background: var(--lv-danger-soft);
+  border-color: color-mix(in srgb, var(--lv-danger) 45%, transparent);
+}
+.tg-danger:active { transform: translateY(0.5px); }
 .tg-muted { color: var(--lv-muted); font-size: 12.5px; }
 .tg-error { color: var(--lv-danger); font-size: 13px; }
 .tg-code {
@@ -39,4 +97,4 @@
 .tg-commands { margin: 0; padding: 0; list-style: none; }
 .tg-commands code { font-family: var(--lv-mono); font-size: 13px; margin-right: 8px; }
 .tg-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.tg-footer .lv-btn { margin-left: auto; }
+.tg-footer .tg-btn { margin-left: auto; }
