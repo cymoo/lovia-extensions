@@ -102,7 +102,7 @@ def _keyboard(*rows: list[tuple[str, str]]) -> dict[str, Any]:
 
 def _head(ask: core.Ask) -> str:
     if ask.kind != "approval":
-        return escape(ask.title)
+        return escape(ask.title or "助手有个问题要问你。")
     head = f"<b>{escape(ask.title)}</b>"
     if ask.detail:
         head += f"\n<pre>{escape(ask.detail)}</pre>"
@@ -557,11 +557,10 @@ class Bridge:
 
     async def _show(self, outbox: Outbox, out: core.Text) -> Stream:
         if out.ref is None and not out.final:
-            # A first message of one word, edited a moment later, flickers.
-            # Nothing is sent yet: the next Text, with what came meanwhile,
-            # is the first one shown.
+            # A first message of one word, edited a moment later, flickers:
+            # give the answer a moment first. What came meanwhile waits in
+            # lovia's bridge, and its next Text edits it in.
             await asyncio.sleep(Outbox.gap)
-            return Stream()
         stream = out.ref if isinstance(out.ref, Stream) else Stream()
         tries = 3 if out.final else 1
         for attempt in range(1, tries + 1):
