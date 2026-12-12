@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lovia-themes"
+version = "0.1.0"
+description = "Colour themes for lovia web: whole palettes in light and dark"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+# Nothing: never lovia, httpx, pydantic or fastapi. `pip install --target`
+# would put a second copy beside the extension.
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/cymoo/lovia-extensions"
+
+[project.entry-points."lovia.web.extensions"]
+themes = "lovia_themes:extension"  # the name is the extension's id
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+lovia_themes = ["static/*"]
+
+# pytest and ruff are configured once, in the repository's pyproject.toml.
