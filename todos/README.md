@@ -17,16 +17,16 @@ In lovia web, **Settings → Extensions**, install from
 https://github.com/cymoo/lovia-extensions/tree/main/todos
 ```
 
-then restart `lovia web`. It needs lovia 0.9.448 or newer.
+then restart `lovia web`. It needs lovia 0.9.450 or newer.
 
 ## How to-dos are captured
 
 The extension gives the assistant two tools and a short instruction on when to
 use them:
 
-- `note_todo(text, due?, quote?)` adds a to-do. It records the chat, the run,
-  and the words it came from: the quote the model gives, or else your latest
-  message. A to-do much like one still open is not added twice; a date it
+- `note_todo(text, due?, quote?)` adds a to-do. It records the chat, the
+  message it came from (your latest), and its words: the quote the model
+  gives, or else that message. A to-do much like one still open is not added twice; a date it
   lacked is filled in. Either way the model is also shown the other open
   to-dos that share its words, so "the dentist is booked" both adds the visit and ticks off
   "book the dentist", even when that was said in another chat.
@@ -52,9 +52,8 @@ assistant, not from you, so it notes nothing.
   **Next 7 days**, **Later**, and **No date**. Done ones fold away under
   **Done**, which lists the newest 50 and counts the rest.
 - Each row shows the to-do, its date, the chat it came from with your words,
-  and how long ago. Click a row to open that chat. The page scrolls to the
-  message and rings it briefly when the message is on screen; otherwise the
-  chat simply opens.
+  and how long ago. Click a row to open that chat at the message it came
+  from, which flashes briefly.
 - Add one in the box at the top: type, pick a date if you like, press Enter.
   Edit with the pencil (Enter saves, Esc cancels). Delete asks nothing; the
   notice that follows has an **Undo**.
@@ -75,16 +74,18 @@ of the chats are read from your own lovia server.
 
 ## Limits
 
-- Jumping to the message is best effort. lovia does not yet let a page open a
-  chat at a given message, so the page looks for your words among the
-  messages on screen. A paraphrased quote, or a message too far back to be
-  loaded, leaves you at the chat.
+- A to-do noted before version 0.1.6 does not know its message, so the page
+  looks for your words among the messages on screen and rings them. A
+  paraphrased quote, or a message too far back to be loaded, leaves you at
+  the chat.
+- A message that is gone (you edited and resent an earlier one) opens the
+  chat at its end.
 - A deleted chat leaves its to-dos behind, marked "Chat deleted".
 
 ## Development
 
 ```bash
-pip install -e todos pytest pytest-asyncio playwright   # beside lovia[web] 0.9.448+
+pip install -e todos pytest pytest-asyncio playwright   # beside lovia[web] 0.9.450+
 pytest todos                                             # TODOS_SHOTS=<dir> keeps screenshots
 ```
 

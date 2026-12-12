@@ -39,9 +39,11 @@ class Todo(BaseModel):
     created_at: float
     done_at: float | None = None
     done_by: Who | None = None
-    #: Where it was said: the chat, the run, and the words.
+    #: Where it was said: the chat, the run, the message's place in that run
+    #: (lovia's ``{run, index}``; older to-dos lack it), and the words.
     session_id: str | None = None
     run_id: str | None = None
+    index: int | None = None
     quote: str | None = None
 
 
@@ -125,6 +127,7 @@ class Store:
         due: date | None = None,
         session_id: str | None = None,
         run_id: str | None = None,
+        index: int | None = None,
         quote: str | None = None,
     ) -> tuple[Todo, bool]:
         """The assistant heard a to-do: the new one and ``True``, or the open
@@ -143,6 +146,7 @@ class Store:
             created_at=time.time(),
             session_id=session_id,
             run_id=run_id,
+            index=index,
             quote=quote,
         )
         self._data.todos.append(todo)

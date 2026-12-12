@@ -185,10 +185,15 @@ const load = () => call(API);
 
 const squash = (s) => (s || '').replace(/\s+/g, ' ').trim();
 
-/** Open the chat a to-do came from and, when its words are on screen, bring
- * that message into view with a brief accent ring. Best effort: a message
- * not found (paraphrased, or not loaded yet) just leaves the chat open. */
+/** Open the chat a to-do came from at the message it was said in: lovia
+ * brings it into view and flashes it. A to-do kept before it knew that place
+ * looks for its words on screen instead and rings them; best effort, a
+ * message not found (paraphrased, or not loaded yet) just leaves the chat open. */
 async function openSource(todo) {
+  if (todo.run_id && Number.isInteger(todo.index)) {
+    await lovia.openChat(todo.chat.id, { entry: { run: todo.run_id, index: todo.index } });
+    return;
+  }
   await lovia.openChat(todo.chat.id);
   const words = squash(todo.quote).replace(/…$/, '');
   if (!words) return;

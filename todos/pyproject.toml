@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lovia-todos"
-version = "0.1.5"
+version = "0.1.6"
 description = "To-dos for lovia web: what you said you would do, from every chat, on one page"
 readme = "README.md"
 license = "MIT"

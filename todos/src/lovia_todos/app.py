@@ -12,7 +12,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, TypeGuard
 
 from fastapi import APIRouter, FastAPI, HTTPException, Response
 from lovia import Agent, RunContext, tool
@@ -42,14 +42,21 @@ will do, not for steps of work you are doing now. When they say one is done, \
 call `complete_todo`. The list reminds no one: never offer or promise a reminder."""
 
 
+def _by_person(entry: object) -> TypeGuard[InputEntry]:
+    return isinstance(entry, InputEntry) and entry.role == "user" and entry.origin in (None, "user")
+
+
+def _place(ctx: RunContext[Any]) -> int | None:
+    """Where in this run the person last wrote: its index in the run's entries,
+    which with ``ctx.run_id`` names that message for good."""
+    entries = ctx.run_entries
+    return next((i for i in reversed(range(len(entries))) if _by_person(entries[i])), None)
+
+
 def _said(ctx: RunContext[Any]) -> str | None:
     """The newest message the person wrote, cut to a quote."""
     for entry in reversed(ctx.entries):
-        if (
-            isinstance(entry, InputEntry)
-            and entry.role == "user"
-            and entry.origin in (None, "user")
-        ):
+        if _by_person(entry):
             content = entry.content
             text = (
                 content
@@ -83,7 +90,12 @@ def capture_tools(store: Store) -> list[Any]:
             raise ValueError("due is a day as YYYY-MM-DD") from None
         words = " ".join(quote.split())[:QUOTE_MAX] if quote else _said(ctx)
         todo, new = store.note(
-            text, due=day, session_id=ctx.session_id, run_id=ctx.run_id, quote=words
+            text,
+            due=day,
+            session_id=ctx.session_id,
+            run_id=ctx.run_id,
+            index=_place(ctx),
+            quote=words,
         )
         head = "Added to" if new else "Already on"
         said = f"{head} the user's to-do list: {todo.text}{_when(todo.due)}."

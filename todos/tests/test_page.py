@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
+import time
 from collections.abc import AsyncIterator
 from datetime import date, timedelta
 from typing import Any
@@ -15,6 +17,9 @@ from lovia.testing import call, text
 
 playwright = pytest.importorskip("playwright.async_api")
 expect = playwright.expect
+
+#: The class lovia web gives a message it opened a chat at, for a moment.
+FLASH = re.compile(r"\blv-flash\b")
 
 
 @pytest.fixture
@@ -94,7 +99,9 @@ async def test_the_page(lovia_web: Any, script: list[Any], browser: Any, scheme:
     )
     await expect(rows.filter(has_text="给王总回电话")).to_be_visible()
 
-    await _said(served, script, "家里的事", "物业费这周三前得交", text="交物业费", due=_day(-2))
+    bills = await _said(
+        served, script, "家里的事", "物业费这周三前得交", text="交物业费", due=_day(-2)
+    )
     await _said(
         served,
         script,
@@ -170,8 +177,8 @@ async def test_the_page(lovia_web: Any, script: list[Any], browser: Any, scheme:
     )
     await expect(page.get_by_role("button", name="撤销")).to_have_count(0)
 
-    # 7. A row opens its chat at the message, ringed for a moment; the
-    # assistant's call shows as a short card there.
+    # 7. A row opens its chat at the message, which lovia flashes for a
+    # moment; the assistant's call shows as a short card there.
     await rows.filter(has_text="问合同盖章的事").locator(".todos-text").click()
     bubble = page.locator('[data-part="turn"][data-role="user"]').filter(
         has_text="提醒我明天给王总回电话"
@@ -179,14 +186,37 @@ async def test_the_page(lovia_web: Any, script: list[Any], browser: Any, scheme:
     await expect(bubble).to_be_visible()
     assert await page.evaluate("window.lovia.state.view") is None
     assert await page.evaluate("window.lovia.state.sessionId") == budget
-    flashed = await bubble.evaluate(
-        "el => [el, ...el.querySelectorAll('*')].some(n => n.getAnimations().length > 0)"
-    )
-    assert flashed
+    await expect(bubble.locator(".lv-bubble")).to_have_class(FLASH)
     card = page.locator('[data-part="tool"][data-tool="note_todo"]')
     await expect(card).to_contain_text("记下待办：给王总回电话")
-    await page.wait_for_timeout(600)  # the chat's fade-in done, the ring still on
+    await page.wait_for_timeout(400)  # the chat's fade-in done, the flash still on
     await _shot(page, f"5-chat-{scheme}")
+
+    # A to-do kept before it knew its place still finds the message by its words.
+    res = await served.client.post(
+        "/ext/todos/items/restore",
+        json={
+            "id": "0ld0ne00",
+            "text": "交物业费的收据存档",
+            "by": "assistant",
+            "created_at": time.time(),
+            "session_id": bills,
+            "run_id": "a-run-long-gone",
+            "quote": "物业费这周三前得交",
+        },
+    )
+    assert res.status_code == 201, res.text
+    await page.goto(f"{served.url}/?view=todos", wait_until="domcontentloaded")
+    await rows.filter(has_text="交物业费的收据存档").locator(".todos-text").click()
+    said = page.locator('[data-part="turn"][data-role="user"]').filter(
+        has_text="物业费这周三前得交"
+    )
+    await expect(said).to_be_visible()
+    assert await page.evaluate("window.lovia.state.sessionId") == bills
+    ringed = await said.evaluate(
+        "el => [el, ...el.querySelectorAll('*')].some(n => n.getAnimations().length > 0)"
+    )
+    assert ringed
 
     # 8. A long list stays grouped and scrolls.
     for n in range(30):
