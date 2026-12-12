@@ -4,7 +4,7 @@
 
 把微信接到 [lovia web](https://github.com/cymoo/lovia)：在微信里和你的助手聊天。
 用的是微信自带的 ClawBot 插件（iLink bot API），不需要公网地址，也不经过第三方中转。
-**状态：beta，维护者尚未对着微信真实服务器跑过，见下文「未验证」。**
+**状态：beta。**
 
 ## 安装
 
@@ -50,8 +50,8 @@ lovia-weixin
 ## 未验证
 
 协议移植自腾讯的 [openclaw-weixin](https://github.com/Tencent/openclaw-weixin)（MIT），
-只对着假服务器测过。靠推测或未确认的：上报的客户端版本（`3.0.0`）、4000 字的消息上限、
-服务器如何处理 Markdown、群消息（忽略）。
+维护者已对着微信真实服务器用过。仍是推测、未确认的：上报的客户端版本（`3.0.0`）、
+4000 字的消息上限、服务器如何处理 Markdown、群消息（忽略）。
 
 ## 开发
 
