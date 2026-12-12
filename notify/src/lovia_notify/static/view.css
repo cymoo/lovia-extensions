@@ -1,0 +1,244 @@
+/* The Notifications page, drawn like lovia's own Settings: rows on cards,
+   switches, one Save. Every colour, radius and timing is a public --lv-
+   token, so light, dark and a deployer's theme all hold. */
+
+.notify {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 8px 4px 0;
+  color: var(--lv-ink);
+}
+.notify-head h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.notify-head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--lv-muted);
+}
+.notify h2 {
+  margin: 26px 0 8px;
+  padding: 0 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lv-muted);
+}
+
+/* -- cards and rows -- */
+.notify-card {
+  padding: 0 16px;
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius);
+  background: var(--lv-surface);
+}
+.notify-card + .notify-card {
+  margin-top: 10px;
+}
+.notify-pad {
+  padding: 14px 16px;
+}
+.notify-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+.notify-row + .notify-row {
+  border-top: 1px solid var(--lv-border);
+}
+.notify-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.notify-label {
+  font-size: 13.5px;
+  color: var(--lv-ink);
+}
+.notify-channel .notify-label {
+  font-weight: 600;
+}
+.notify-hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--lv-muted);
+}
+.notify-seconds {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--lv-muted);
+}
+.notify-seconds .notify-input {
+  width: 76px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* -- the switch: lovia's own, in its tokens -- */
+.notify-switch {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--lv-border-strong);
+  cursor: pointer;
+  transition: background var(--lv-t-med) var(--lv-ease);
+}
+.notify-switch[aria-checked="true"] {
+  background: var(--lv-accent);
+}
+.notify-switch:focus-visible {
+  outline: 2px solid var(--lv-muted);
+  outline-offset: 2px;
+}
+.notify-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform var(--lv-t-med) var(--lv-ease);
+}
+.notify-switch[aria-checked="true"] .notify-knob {
+  transform: translateX(14px);
+}
+
+/* -- a channel: its fields show while it is on -- */
+.notify-channel-body {
+  display: grid;
+  gap: 14px;
+  padding: 14px 0 16px;
+  border-top: 1px solid var(--lv-border);
+}
+.notify-field,
+.notify-field > label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.notify-field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.notify-field-label {
+  font-size: 12.5px;
+  font-weight: 570;
+  color: var(--lv-ink-2);
+}
+.notify-field-aside {
+  font-size: 12px;
+  color: var(--lv-muted-2);
+}
+.notify-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius-sm);
+  outline: none;
+  background: var(--lv-bg);
+  color: var(--lv-ink);
+  font: inherit;
+  font-size: 13.5px;
+  transition: border-color var(--lv-t-fast), box-shadow var(--lv-t-fast);
+}
+.notify-input.mono {
+  font-family: var(--lv-mono);
+  font-size: 12.5px;
+}
+.notify-input::placeholder {
+  font-family: var(--lv-sans);
+  color: var(--lv-muted-2);
+}
+.notify-input:hover {
+  border-color: var(--lv-border-strong);
+}
+.notify-input:focus {
+  border-color: var(--lv-muted);
+  background: var(--lv-surface);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lv-ink) 8%, transparent);
+}
+.notify-test {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 12.5px;
+}
+.notify-ok {
+  color: var(--lv-ok);
+}
+.notify-error {
+  color: var(--lv-danger);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+/* -- buttons -- */
+.notify-btn {
+  padding: 6px 14px;
+  border: 1px solid var(--lv-border-strong);
+  border-radius: var(--lv-radius-sm);
+  background: var(--lv-surface);
+  color: var(--lv-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--lv-t-fast), opacity var(--lv-t-fast);
+}
+.notify-btn:hover {
+  background: var(--lv-surface-2);
+}
+.notify-btn.primary {
+  padding: 7px 20px;
+  border-color: transparent;
+  background: var(--lv-ink);
+  color: var(--lv-bg);
+  box-shadow: var(--lv-shadow-xs);
+}
+.notify-btn.primary:hover {
+  opacity: 0.92;
+}
+.notify-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* -- Save stays in reach at the foot while the page scrolls. The view's
+   bottom padding would hold the bar above the edge, content showing under
+   it: the bar brings its own. -- */
+[data-part="view"]:has(.notify-bar) {
+  padding-bottom: 0;
+}
+.notify-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 22px;
+  padding: 12px 0 20px;
+  border-top: 1px solid var(--lv-border);
+  background: var(--lv-bg);
+}
