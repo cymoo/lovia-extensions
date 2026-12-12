@@ -18,6 +18,7 @@ from fastapi import APIRouter, FastAPI, HTTPException, Response
 from lovia import Agent, RunContext, tool
 from lovia.plugins import PluginInstance
 from lovia.transcript import InputEntry
+from lovia.web import is_task_run
 from lovia.web.extensions import Extension, ExtensionContext
 from pydantic import BaseModel, Field
 
@@ -120,6 +121,10 @@ class Capture:
     name: str = "user-todos"
 
     async def setup(self, ctx: RunContext[Any]) -> PluginInstance:
+        # A background task takes its tasks from the assistant, not from the
+        # person: what it is told is no to-do of theirs.
+        if is_task_run():
+            return PluginInstance()
         return PluginInstance(tools=list(self.tools), instructions=INSTRUCTIONS)
 
 
@@ -284,10 +289,6 @@ def build(ctx: ExtensionContext) -> Extension:
     capture = Capture(tools=capture_tools(store))
 
     def customize(agent: Agent[Any]) -> Agent[Any]:
-        # The assistant's background child takes its tasks from the assistant,
-        # not from the person: what it is told is no to-do of theirs.
-        if agent.name.endswith(".sub"):
-            return agent
         return agent.clone(plugins=[*agent.plugins, capture])
 
     @contextlib.asynccontextmanager

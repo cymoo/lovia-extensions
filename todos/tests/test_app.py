@@ -188,6 +188,39 @@ async def test_a_bad_due_date_goes_back_to_the_model(lovia_web: Any, script: Any
     assert (await _items(served))["open"] == []
 
 
+async def test_a_background_task_gets_neither_the_tools_nor_their_instructions(
+    tmp_path: Any,
+) -> None:
+    # What a task is told comes from the assistant, not the person; a fork
+    # runs the assistant itself, so the plugin asks the run, not the agent.
+    from lovia import Agent
+    from lovia.web.run_deps import RUN_IN_TASK
+
+    from lovia_todos.app import Capture, capture_tools
+    from lovia_todos.store import Store
+
+    capture = Capture(tools=capture_tools(Store(tmp_path / "todos.json")))
+    ctx: Any = None
+    own = await capture.setup(ctx)
+    assert [t.name for t in own.tools] == ["note_todo", "complete_todo"]
+    assert own.instructions
+
+    token = RUN_IN_TASK.set(True)  # what lovia web sets in a task chat's run
+    try:
+        task = await capture.setup(ctx)
+    finally:
+        RUN_IN_TASK.reset(token)
+    assert task.tools == [] and task.instructions is None
+
+    # So the background child is given the plugin like the assistant.
+    from lovia_todos import app
+
+    built = app.build(type("Ctx", (), {"data": tmp_path, "api": None})())
+    assert built.customize is not None
+    child = built.customize(Agent(name="lovia.sub"))
+    assert [p.name for p in child.plugins] == ["user-todos"]
+
+
 def test_an_older_lovia_is_refused_with_the_version(monkeypatch: pytest.MonkeyPatch) -> None:
     import lovia
     from lovia.exceptions import UserError
