@@ -42,8 +42,9 @@ lovia.addMessages('en', {
   'usage.topChats': 'Top chats',
   'usage.moreChats': '{n} more chats',
   'usage.untitled': 'Untitled chat',
-  'usage.gone': 'Deleted chat',
-  'usage.defaultModel': 'Default model',
+  'usage.gone': 'Deleted chats',
+  'usage.unknownModel': 'Unknown model',
+  'usage.unknownHint': 'Runs from before lovia 0.9.453 did not record their model.',
   'usage.nothing': 'Nothing in this period',
   'usage.empty.title': 'Usage shows up here',
   'usage.empty.body': 'Once a chat’s run ends, the tokens it used are counted.',
@@ -87,8 +88,9 @@ lovia.addMessages('zh', {
   'usage.topChats': '用得最多的对话',
   'usage.moreChats': '另有 {n} 个对话',
   'usage.untitled': '未命名对话',
-  'usage.gone': '对话已删除',
-  'usage.defaultModel': '默认模型',
+  'usage.gone': '已删除的对话',
+  'usage.unknownModel': '未知模型',
+  'usage.unknownHint': 'lovia 0.9.453 之前的运行没有记下模型。',
   'usage.nothing': '这段时间没有用量',
   'usage.empty.title': '用量会出现在这里',
   'usage.empty.body': '对话的一次运行结束后，就会计入它用掉的 token。',
@@ -136,7 +138,8 @@ function tint(color, alpha) {
   return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
-const modelName = (m) => (m.key === 'default' ? t('defaultModel') : m.label);
+// key null: runs that did not record their model.
+const modelName = (m) => (m.key == null ? t('unknownModel') : m.label);
 
 // -------------------------------------------------------------------- api -
 
@@ -241,10 +244,9 @@ function Chart({ data, theme }) {
         bar(t('output'), series.map((b) => b.output), ink(2)),
       ],
     };
-    const ctx = { kind: 'chart', theme, lang: lovia.state.lang, basePath: '', sessionId: null, callId: null, live: true, send: () => false };
     let undo = null;
     let gone = false;
-    Promise.resolve(chart.render(host.current, option, ctx)).then((fn) => {
+    Promise.resolve(chart.render(host.current, option)).then((fn) => {
       if (gone) fn?.();
       else undo = fn;
     });
@@ -253,9 +255,8 @@ function Chart({ data, theme }) {
       undo?.();
       host.current?.replaceChildren();
     };
-  }, [data, theme]);
-  // lv-tool: the card lovia's components are styled in (they draw in tool cards).
-  return html`<div class="usage-chart lv-tool" ref=${host}></div>`;
+  }, [data, theme]); // drawn in the page's theme: again when it changes
+  return html`<div class="usage-chart" ref=${host}></div>`;
 }
 
 function Prices({ data, onDone }) {
@@ -353,7 +354,7 @@ function Models({ data, editing, setEditing, onSaved }) {
           </thead>
           <tbody>
             ${data.models.map(
-              (m) => html`<tr key=${m.key}>
+              (m) => html`<tr key=${m.key ?? ''}>
                 <td class="usage-model" title=${m.key}>${modelName(m)}</td>
                 <td class="num">${exact(m.runs)}</td>
                 ${cell(m.input)}${cell(m.cache_read)}${cell(m.output)}
@@ -363,6 +364,7 @@ function Models({ data, editing, setEditing, onSaved }) {
             )}
           </tbody>
         </table>`}
+    ${!editing && data.models.some((m) => m.key == null) && html`<p class="usage-hint">${t('unknownHint')}</p>`}
   </section>`;
 }
 
@@ -378,7 +380,7 @@ function Chats({ data }) {
         const body = html`
           <span class="usage-chat-main">
             <span class=${`usage-chat-title${c.gone ? ' gone' : ''}`}>
-              ${c.gone ? (c.title ? `${c.title} · ${t('gone')}` : t('gone')) : c.title || t('untitled')}
+              ${c.gone ? t('gone') : c.title || t('untitled')}
             </span>
             <span class="usage-chat-meta">${meta}</span>
           </span>
@@ -387,7 +389,7 @@ function Chats({ data }) {
             ${c.cost != null && html`<span class="usage-chat-cost">${money(c.cost, currency)}</span>`}
           </span>
           <span class="usage-chat-bar" style=${`--share:${(c.total / most) * 100}%`}></span>`;
-        return html`<li key=${c.id}>
+        return html`<li key=${c.id ?? ''}>
           ${c.gone
             ? html`<div class="usage-chat">${body}</div>`
             : html`<button type="button" class="usage-chat" onClick=${() => lovia.openChat(c.id)}>${body}</button>`}

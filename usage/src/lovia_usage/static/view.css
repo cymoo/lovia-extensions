@@ -74,14 +74,16 @@
   gap: 10px;
   margin: 20px 0 12px;
 }
-.usage-tile {
+.usage-tile,
+.usage-chart {
   min-width: 0;
   padding: 12px 14px;
   border: 1px solid var(--lv-border);
   border-radius: var(--lv-radius);
   background: var(--lv-surface);
 }
-[data-theme="dark"] .usage-tile {
+[data-theme="dark"] .usage-tile,
+[data-theme="dark"] .usage-chart {
   background: var(--lv-surface-2);
 }
 .usage-tile-label {
@@ -116,10 +118,9 @@
   }
 }
 
-/* -- the chart: lovia's own chart card -- */
-.usage-chart.lv-tool {
-  margin: 0;
-  padding: 12px 14px 10px;
+/* -- the chart: lovia's own chart, in a card like the tiles -- */
+.usage-chart {
+  padding-bottom: 10px;
 }
 .usage-nothing {
   padding: 48px 0;
@@ -230,6 +231,9 @@
   margin: 0 0 6px;
   font-size: 12.5px;
   color: var(--lv-muted);
+}
+.usage-table + .usage-hint {
+  margin: 8px 0 0;
 }
 .usage-prices input {
   width: 92px;

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lovia-usage"
-version = "0.1.0"
+version = "0.1.1"
 description = "Token usage for lovia web: by day, by model and by chat, with costs from your own prices"
 readme = "README.md"
 license = "MIT"

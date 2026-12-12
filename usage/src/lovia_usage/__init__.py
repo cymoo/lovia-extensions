@@ -13,10 +13,11 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from lovia.web.extensions import Extension, ExtensionContext
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
-#: The first lovia with ``Extension(styles=)`` (and ``window.lovia.preact``).
-REQUIRES_LOVIA = (0, 9, 446)
+#: The first lovia whose run records name their model and outlive their
+#: chat, and whose chart draws in a view.
+REQUIRES_LOVIA = (0, 9, 455)
 
 
 def _check_lovia() -> None:

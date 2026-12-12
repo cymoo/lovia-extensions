@@ -12,7 +12,7 @@ In lovia web, **Settings → Extensions**, install from
 https://github.com/cymoo/lovia-extensions/tree/main/usage
 ```
 
-then restart `lovia web`. It needs lovia 0.9.446 or newer.
+then restart `lovia web`. It needs lovia 0.9.455 or newer.
 
 ## The page
 
@@ -30,21 +30,22 @@ The page refreshes when a run ends.
 
 ## What is counted
 
-lovia records each run's token usage when the run ends; the extension
-copies those records as they come. So:
+lovia records each run's token usage and model when the run ends; the page
+reads those records. So:
 
 - **A run counts once it ends**, on the day it ended. One still going is not
   in yet.
 - **Background tasks count toward the chat that started them** (a task of a
   task too), and the page says how much of a chat's use was in its tasks.
   Scheduled runs count toward their chat.
-- **Deleted chats stay counted.** lovia deletes a chat's run records with it;
-  the extension keeps its own copy, marked "Deleted chat".
+- **Deleted chats stay counted.** lovia keeps a deleted chat's token counts,
+  without the chat; they show as one row, "Deleted chats". Deleting every
+  chat at once deletes those counts too.
 - **Not counted**: the chat titles lovia writes for itself, and anything
   else lovia does not record as a run.
-- **The model** is the one the chat was set to when the run was copied, which
-  is when it ended while lovia web is running. Runs from before the
-  extension was installed are filed under each chat's model at install time.
+- **The model** is the one the run ran on, as lovia recorded it. Runs from
+  before lovia 0.9.453 did not record their model: they are counted under
+  "Unknown model", and can't be priced.
 
 ## Costs
 
@@ -57,16 +58,17 @@ of the cost, and the page says how many tokens that leaves out.
 
 ## Your data
 
-Kept on the machine `lovia web` runs on, in
-`~/.lovia/extensions/usage/data/`: `ledger.json` (each run's token counts,
-its chat's id and title, its model) and `prices.json`. Updating the extension
-keeps them; removing it deletes them. Nothing is sent anywhere: the records
-are read from your own lovia server.
+The extension keeps only your prices, in
+`~/.lovia/extensions/usage/data/prices.json` on the machine `lovia web` runs
+on. Updating the extension keeps them; removing it deletes them. The usage
+itself is read from your own lovia server's run records each time the page
+loads; nothing is sent anywhere. (0.1.0 kept a `ledger.json` beside the
+prices: it is no longer read, and can be deleted.)
 
 ## Development
 
 ```bash
-pip install -e usage pytest pytest-asyncio playwright   # beside lovia[web] 0.9.446+
+pip install -e usage pytest pytest-asyncio playwright   # beside lovia[web] 0.9.455+
 pytest usage                                             # USAGE_SHOTS=<dir> keeps screenshots
 ```
 

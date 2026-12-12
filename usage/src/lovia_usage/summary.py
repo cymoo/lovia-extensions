@@ -1,19 +1,13 @@
-"""The ledger: every finished run's tokens, copied from lovia's run records,
-and the sums the page shows.
-
-lovia deletes a chat's run records with the chat, so the extension keeps its
-own copy: a deleted chat's spend still counts. Each run is filed under the
-chat at the top of its task tree (a background task's run counts toward the
-chat that started it) and under the model it ran on.
+"""The sums the page shows, from runs as :mod:`lovia_usage.app` files them:
+``{at, chat, task, model, input, output, cache_read, cache_write}``, ``chat``
+the one at the top of the run's task tree (None: deleted), ``task`` whether
+a background task of it ran, ``model`` None when the record names none.
 """
 
 from __future__ import annotations
 
-import json
-import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timedelta, tzinfo
-from pathlib import Path
 from typing import Any
 
 #: Days a period covers, today included; None: everything kept.
@@ -24,59 +18,6 @@ TOP_CHATS = 10
 MONTHS_AFTER = 92
 
 TOKENS = ("input", "output", "cache_read", "cache_write")
-
-
-@dataclass
-class Ledger:
-    """What the extension keeps, in one JSON file."""
-
-    path: Path
-    #: run id → {at, chat, task, model, input, output, cache_read, cache_write}
-    runs: dict[str, dict[str, Any]] = field(default_factory=dict)
-    #: chat id → {title, parent, model, gone}: what runs are filed by.
-    chats: dict[str, dict[str, Any]] = field(default_factory=dict)
-    #: model key → the name Settings → Models gives it.
-    labels: dict[str, str] = field(default_factory=dict)
-    #: The newest ``finished_at`` copied: the next copy starts near it.
-    cursor: float | None = None
-
-    @classmethod
-    def load(cls, path: Path) -> Ledger:
-        if not path.exists():
-            return cls(path)
-        raw = json.loads(path.read_text("utf-8"))
-        return cls(
-            path,
-            runs=raw.get("runs", {}),
-            chats=raw.get("chats", {}),
-            labels=raw.get("labels", {}),
-            cursor=raw.get("cursor"),
-        )
-
-    def save(self) -> None:
-        body = {
-            "version": 1,
-            "cursor": self.cursor,
-            "runs": self.runs,
-            "chats": self.chats,
-            "labels": self.labels,
-        }
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(body, ensure_ascii=False), "utf-8")
-        os.replace(tmp, self.path)
-
-    def top(self, chat_id: str) -> tuple[str, str | None]:
-        """The chat at the top of ``chat_id``'s task tree, and the model id
-        nearest it: the task's own pick, else the chat's above it."""
-        model, seen = None, set()
-        while True:
-            chat = self.chats.get(chat_id) or {}
-            model = model or chat.get("model")
-            parent = chat.get("parent")
-            if not parent or parent in seen:
-                return chat_id, model
-            seen.add(chat_id)
-            chat_id = parent
 
 
 # ------------------------------------------------------------------ costs -
@@ -158,19 +99,21 @@ def _key(at: datetime, unit: str) -> str:
 
 
 def summarize(
-    ledger: Ledger,
+    every: list[dict[str, Any]],
+    titles: dict[str, str | None],
+    labels: dict[str, str],
     prices: dict[str, Any],
     period: str,
     zone: tzinfo | None,
     now: float,
 ) -> dict[str, Any]:
     """The page's numbers for ``period``, its days in ``zone`` (None: the
-    server's own)."""
+    server's own). ``titles`` names the chats, ``labels`` the models."""
     days = PERIODS[period]
     today = datetime.fromtimestamp(now, zone).replace(hour=0, minute=0, second=0, microsecond=0)
     start = today - timedelta(days=days - 1) if days else None
     since = start.timestamp() if start else float("-inf")
-    runs = [r for r in ledger.runs.values() if r["at"] >= since]
+    runs = [r for r in every if r["at"] >= since]
 
     first = start or (
         datetime.fromtimestamp(min(r["at"] for r in runs), zone).replace(
@@ -204,24 +147,21 @@ def summarize(
         "unit": unit,
         "totals": total.out(),
         "series": [{"at": key, **s.out()} for key, s in sorted(series.items())],
+        # key None: runs that did not record their model, never guessed.
         "models": [
-            {"key": key, "label": ledger.labels.get(key) or key, **s.out()}
+            {"key": key, "label": labels.get(key or "") or key, **s.out()}
             for key, s in ranked(models)
         ],
+        # id None: every deleted chat, as one row.
         "chats": [
-            {
-                "id": chat_id,
-                "title": (ledger.chats.get(chat_id) or {}).get("title"),
-                "gone": bool((ledger.chats.get(chat_id) or {}).get("gone")),
-                **s.out(),
-            }
+            {"id": chat_id, "title": titles.get(chat_id or ""), "gone": chat_id is None, **s.out()}
             for chat_id, s in top[:TOP_CHATS]
         ],
         "chats_more": max(0, len(top) - TOP_CHATS),
         "known_models": [
-            {"key": key, "label": ledger.labels.get(key) or key}
-            for key in sorted({r["model"] for r in ledger.runs.values()})
+            {"key": key, "label": labels.get(key) or key}
+            for key in sorted({r["model"] for r in every if r["model"]})
         ],
         "prices": prices,
-        "empty": not ledger.runs,
+        "empty": not every,
     }
