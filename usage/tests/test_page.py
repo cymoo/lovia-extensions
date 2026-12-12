@@ -4,7 +4,6 @@ screenshot of each state."""
 
 from __future__ import annotations
 
-import asyncio
 import dataclasses
 import json
 import os
@@ -20,7 +19,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from lovia.messages import Usage
-from lovia.testing import text
+from lovia.testing import ScriptedProvider, text
 
 playwright = pytest.importorskip("playwright.async_api")
 expect = playwright.expect
@@ -31,7 +30,10 @@ MODELS = [
     {"id": "mini", "name": "GPT-5 mini", "model": "openai:gpt-5-mini"},
     {"id": "deepseek", "name": "DeepSeek V3", "model": "openai:deepseek-chat"},
 ]
-#: Seeded chats: title, model id, runs, typical prompt size, tasks' runs.
+#: The name a run record gives each profile's model.
+NAMES = {m["id"]: m["model"].split(":", 1)[1] for m in MODELS}
+#: Seeded chats: title, model id (None: records from before lovia named the
+#: model), runs, typical prompt size, tasks' runs.
 SEEDED = [
     ("重构支付模块的错误处理", "sonnet", 26, 160_000, 9),
     ("周报：数据看板改版", "sonnet", 14, 90_000, 0),
@@ -116,7 +118,8 @@ def _seed(db: Path, chats: dict[str, str], agent: str) -> None:
                 at = now - rng.betavariate(1.2, 2.2) * 30 * DAY
                 conn.execute(
                     "INSERT INTO chat_runs (id, session_id, agent, source, status,"
-                    " started_at, finished_at, usage_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    " started_at, finished_at, usage_json, model)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         uuid.uuid4().hex,
                         task if n >= runs else sid,
@@ -126,6 +129,7 @@ def _seed(db: Path, chats: dict[str, str], agent: str) -> None:
                         at - rng.uniform(20, 600),
                         at,
                         json.dumps(_usage(rng, prompt, model)),
+                        NAMES.get(model or ""),
                     ),
                 )
     conn.close()
@@ -143,7 +147,12 @@ async def _real_chat(served: Any, script: list[Any], title: str, message: str) -
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 async def test_the_page(
-    lovia_web: Any, script: list[Any], browser: Any, tmp_path: Path, scheme: str
+    lovia_web: Any,
+    script: list[Any],
+    browser: Any,
+    tmp_path: Path,
+    scheme: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     home = tmp_path / "home"
     _config(home)
@@ -165,25 +174,23 @@ async def test_the_page(
     await _shot(page, f"1-empty-{scheme}")
 
     # 2. A month of runs; two chats are real, so they open.
+    monkeypatch.setattr(ScriptedProvider, "model", NAMES["sonnet"])
     refactor = await _real_chat(served, script, SEEDED[0][0], "支付模块的错误处理太乱了")
     weekly = await _real_chat(served, script, SEEDED[1][0], "帮我把这周的看板改版写成周报")
     agent = (await served.client.get(f"/api/sessions/{refactor}")).json()["agent"]
-    await asyncio.sleep(0.5)  # the listener has written what those runs brought
-    (served.home / "extensions" / "usage" / "data" / "ledger.json").unlink()
     _seed(home / "lovia.db", {SEEDED[0][0]: refactor, SEEDED[1][0]: weekly}, agent)
-    served = await lovia_web("usage", "lovia_usage:extension")  # copies it all afresh
     res = await served.client.put(
         "/ext/usage/prices",
         json={
             "currency": "$",
             "models": {
-                "anthropic:claude-sonnet-4-5": {
+                "claude-sonnet-4-5": {
                     "input": 3,
                     "output": 15,
                     "cache_read": 0.3,
                     "cache_write": 3.75,
                 },
-                "openai:gpt-5-mini": {"input": 0.25, "output": 2, "cache_read": 0.025},
+                "gpt-5-mini": {"input": 0.25, "output": 2, "cache_read": 0.025},
             },
         },
     )
@@ -195,8 +202,13 @@ async def test_the_page(
     month_ago = datetime.now(ZoneInfo("Asia/Shanghai")) - timedelta(days=29)
     first_day = f"{month_ago.month}月{month_ago.day}日"
     await expect(view.locator(".usage-chart svg text").filter(has_text=first_day)).to_have_count(1)
-    await expect(view.locator(".usage-table tbody tr")).to_have_count(3)
-    await expect(view.locator(".usage-tile").nth(3)).to_contain_text("未定价")  # DeepSeek's
+    rows = view.locator(".usage-table tbody tr")
+    await expect(rows).to_have_count(4)
+    await expect(rows.last).to_contain_text("未知模型")  # the runs that name no model
+    await expect(view.locator("#usage-models .usage-hint")).to_contain_text("0.9.453")
+    cost = view.locator(".usage-tile").nth(3)
+    await expect(cost).to_contain_text("未定价")  # DeepSeek's and the unknown model's
+    unpriced = await cost.inner_text()
     await expect(view.locator(".usage-chats li")).to_have_count(10)
     await expect(view.locator(".usage-more")).to_have_text("另有 2 个对话")
     first = view.locator(".usage-chat").first
@@ -209,15 +221,17 @@ async def test_the_page(
     await page.mouse.move(700, 700)
     await _shot(page, f"3-chats-{scheme}")
 
-    # 3. Prices: one more model priced; the cost no longer leaves any out.
+    # 3. Prices: one more model priced; only the unknown model's are left out.
     await view.get_by_role("button", name="价格", exact=True).click()
+    await expect(view.locator(".usage-prices tbody tr")).to_have_count(3)  # none to guess
     await view.get_by_label("DeepSeek V3 · 输入").fill("0.27")
     await view.get_by_label("DeepSeek V3 · 输出").fill("1.1")
     await view.get_by_label("DeepSeek V3 · 缓存读取").fill("0.07")
     await view.locator("#usage-models").scroll_into_view_if_needed()
     await _shot(page, f"4-prices-{scheme}")
     await view.get_by_role("button", name="保存").click()
-    await expect(view.locator(".usage-tile").nth(3)).not_to_contain_text("未定价")
+    await expect(cost).not_to_have_text(unpriced)
+    await expect(cost).to_contain_text("未定价")
     await expect(view.locator(".usage-table th")).to_contain_text(["费用"])
 
     # 4. Today, by the hour.

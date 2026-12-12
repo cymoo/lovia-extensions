@@ -1,32 +1,21 @@
-"""The extension: a copy of lovia's run records kept current through its
-HTTP API, the routes the page reads it and the prices through, and a
-listener that copies each run as it ends."""
+"""The extension: lovia's run records read through its HTTP API, filed by
+chat and model, and the routes the page reads them and the prices through."""
 
 from __future__ import annotations
 
-import asyncio
-import contextlib
-import json
-import logging
 import time
-from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, FastAPI, Query
+from fastapi import APIRouter, Query
 from lovia.web.extensions import Extension, ExtensionContext
 from pydantic import BaseModel, Field
 
-from .ledger import PERIODS, TOKENS, Ledger, summarize
+from .summary import PERIODS, TOKENS, summarize
 
-log = logging.getLogger("lovia_usage")
-
-#: Records re-read on each copy: one that finished while the last copy ran
-#: is not missed.
-OVERLAP = 60.0
 PAGE = 500  # /api/runs/history's largest page
-CHAT_PAGE = 1000  # /api/sessions'
+IDS = 100  # the most chats one /api/sessions?ids= reads
 
 
 async def _get(api: Any, path: str, **params: Any) -> Any:
@@ -35,104 +24,76 @@ async def _get(api: Any, path: str, **params: Any) -> Any:
     return res.json()
 
 
-async def _pages(api: Any, path: str, size: int, **params: Any) -> list[Any]:
-    out: list[Any] = []
+async def _records(api: Any) -> list[dict[str, Any]]:
+    """Every finished run that spent tokens. A run that starts while this
+    pages moves the rest one down: drop the repeat."""
+    seen: dict[str, dict[str, Any]] = {}
+    offset = 0
     while True:
-        page = await _get(api, path, limit=size, offset=len(out), **params)
-        out += page
-        if len(page) < size:
-            return out
+        page = await _get(api, "/api/runs/history", limit=PAGE, offset=offset)
+        for r in page:
+            if r.get("finished_at") and r.get("usage"):
+                seen.setdefault(r["run_id"], r)
+        offset += len(page)
+        if len(page) < PAGE:
+            return list(seen.values())
 
 
-class Copier:
-    """Copies lovia's run records into the ledger, one copy at a time."""
+async def _chats(api: Any, ids: set[str]) -> dict[str, dict[str, Any]]:
+    """The chats ``ids`` name and those above them, by id; a deleted one is
+    left out."""
+    found: dict[str, dict[str, Any]] = {}
+    asked: set[str] = set()
+    while wanted := sorted(ids - asked):
+        asked |= ids
+        for at in range(0, len(wanted), IDS):
+            rows = await _get(api, "/api/sessions", ids=",".join(wanted[at : at + IDS]))
+            found.update((row["id"], row) for row in rows)
+        ids = {row["parent_id"] for row in found.values() if row.get("parent_id")}
+    return found
 
-    def __init__(self, ledger: Ledger, api: Any) -> None:
-        self.ledger = ledger
-        self.api = api
-        self._lock = asyncio.Lock()
 
-    async def sync(self, refresh: bool = False) -> None:
-        """Copy the records finished since the last copy; ``refresh`` also
-        rereads the chats' titles when none did."""
-        async with self._lock:
-            ledger = self.ledger
-            since = {} if ledger.cursor is None else {"since": ledger.cursor - OVERLAP}
-            rows = [
-                r
-                for r in await _pages(self.api, "/api/runs/history", PAGE, **since)
-                if r.get("finished_at") and r.get("usage") and r.get("session_id")
-            ]
-            if not rows and not refresh:
-                return
-            await self._learn_chats()
-            await self._learn_tasks({r["session_id"] for r in rows})
-            profiles, default = await self._models()
-            for r in rows:
-                chat, model_id = ledger.top(r["session_id"])
-                profile = profiles.get(model_id or "") or profiles.get(default or "")
-                key = profile["model"] if profile else model_id or "default"
-                if profile:
-                    ledger.labels[key] = profile["display_name"]
-                usage = r["usage"]
-                ledger.runs[r["run_id"]] = {
-                    "at": r["finished_at"],
-                    "chat": chat,
-                    "task": chat != r["session_id"],
-                    "model": key,
-                    **{n: int(usage.get(f"{n}_tokens") or 0) for n in TOKENS},
-                }
-                ledger.cursor = max(ledger.cursor or 0.0, r["finished_at"])
-            ledger.save()
+def _top(chats: dict[str, dict[str, Any]], chat_id: str | None) -> str | None:
+    """The chat at the top of ``chat_id``'s task tree; None: deleted."""
+    if chat_id not in chats:
+        return None
+    seen = {chat_id}
+    while (parent := chats[chat_id].get("parent_id")) in chats and parent not in seen:
+        seen.add(parent)
+        chat_id = parent
+    return chat_id
 
-    async def _learn_chats(self) -> None:
-        """Every chat's title and model; a known chat no longer listed is gone."""
-        listed: dict[str, dict[str, Any]] = {}
-        for archived in ("false", "true"):
-            for row in await _pages(self.api, "/api/sessions", CHAT_PAGE, archived=archived):
-                listed[row["id"]] = row
-        for chat_id, chat in self.ledger.chats.items():
-            if not chat.get("parent") and chat_id not in listed:
-                chat["gone"] = True
-        for chat_id, row in listed.items():
-            self.ledger.chats[chat_id] = {
-                "title": row.get("title"),
-                "parent": None,
-                "model": row.get("model"),
-                "gone": False,
+
+async def _labels(api: Any) -> dict[str, str]:
+    """Model name → the name Settings → Models gives it."""
+    try:
+        config = await _get(api, "/api/config")
+    except Exception:  # no model settings on this server
+        return {}
+    # A run names its model without the vendor prefix a profile may carry.
+    return {p["model"].split(":", 1)[-1]: p["display_name"] for p in config.get("models", [])}
+
+
+async def read(api: Any) -> tuple[list[dict[str, Any]], dict[str, str | None], dict[str, str]]:
+    """The runs as :func:`summarize` takes them, the chats' titles and the
+    models' labels."""
+    records = await _records(api)
+    chats = await _chats(api, {r["session_id"] for r in records if r.get("session_id")})
+    runs = []
+    for r in records:
+        chat = _top(chats, r.get("session_id"))
+        usage = r["usage"]
+        runs.append(
+            {
+                "at": r["finished_at"],
+                "chat": chat,
+                "task": chat is not None and chat != r["session_id"],
+                "model": r.get("model"),
+                **{n: int(usage.get(f"{n}_tokens") or 0) for n in TOKENS},
             }
-
-    async def _learn_tasks(self, chat_ids: set[str]) -> None:
-        """The chats a run names that the list leaves out: background tasks
-        (the list holds top-level chats only), and the chats above them."""
-        while unknown := sorted(c for c in chat_ids if c not in self.ledger.chats):
-            found = await asyncio.gather(*map(self._chat, unknown))
-            self.ledger.chats.update(zip(unknown, found, strict=True))
-            chat_ids = {c["parent"] for c in self.ledger.chats.values() if c.get("parent")}
-
-    async def _chat(self, chat_id: str) -> dict[str, Any]:
-        # The detail is the only lookup by id, and it carries the transcript.
-        try:
-            body = await _get(self.api, f"/api/sessions/{chat_id}")
-        except Exception as exc:  # a task's place is a nicety: file it alone
-            log.warning("chat %s: %s", chat_id, exc)
-            return {"title": None, "parent": None, "model": None, "gone": False}
-        return {
-            "title": body.get("title"),
-            "parent": body.get("parent_id"),
-            "model": body.get("model"),
-            "gone": body.get("exists") is False,
-        }
-
-    async def _models(self) -> tuple[dict[str, dict[str, Any]], str | None]:
-        """The configured models by id, and the default's id."""
-        try:
-            config = await _get(self.api, "/api/config")
-        except Exception as exc:  # no model settings on this server
-            log.debug("models: %s", exc)
-            return {}, None
-        profiles = {p["id"]: p for p in config.get("models", [])}
-        return profiles, (config.get("roles") or {}).get("chat")
+        )
+    titles = {chat_id: row.get("title") for chat_id, row in chats.items()}
+    return runs, titles, await _labels(api)
 
 
 # ---------------------------------------------------------------- prices -
@@ -165,7 +126,7 @@ def _zone(name: str) -> Any:
         return None
 
 
-def build_router(copier: Copier, prices_path: Path) -> APIRouter:
+def build_router(api: Any, prices_path: Path) -> APIRouter:
     router = APIRouter()
 
     @router.get("/summary")
@@ -173,12 +134,9 @@ def build_router(copier: Copier, prices_path: Path) -> APIRouter:
         period: str = Query("7d", pattern="^(" + "|".join(PERIODS) + ")$"),
         tz: str = Query("", max_length=64),
     ) -> dict[str, Any]:
-        try:
-            await copier.sync()
-        except Exception as exc:  # show what was copied before
-            log.warning("copying run records: %s", exc)
+        runs, titles, labels = await read(api)
         prices = load_prices(prices_path).model_dump(exclude_none=True)
-        return summarize(copier.ledger, prices, period, _zone(tz), time.time())
+        return summarize(runs, titles, labels, prices, period, _zone(tz), time.time())
 
     @router.get("/prices", response_model=Prices)
     def get_prices() -> Prices:
@@ -194,73 +152,10 @@ def build_router(copier: Copier, prices_path: Path) -> APIRouter:
     return router
 
 
-# ------------------------------------------------------------ the listener -
-
-
-def on_event(copier: Copier, event: str, data: dict[str, Any]) -> bool:
-    """Keep the chats' names current; True when a run ended."""
-    chats = copier.ledger.chats
-    if event == "run_finished":
-        return True
-    if event == "session_retitled" and data.get("session_id") in chats:
-        chats[data["session_id"]]["title"] = data.get("title")
-        copier.ledger.save()
-    elif event == "session_deleted":
-        ids = [c for c, v in chats.items() if not v.get("parent")] if data.get("all") else []
-        for chat_id in ids or data.get("session_ids") or []:
-            if chat_id in chats:
-                chats[chat_id]["gone"] = True
-        copier.ledger.save()
-    return False
-
-
-async def follow_events(copier: Copier, retry: float = 2.0) -> None:
-    """Read ``/api/events`` for as long as the server runs, reconnecting:
-    each run is copied as it ends, while its chat still exists."""
-    while True:
-        try:
-            async with copier.api.stream("GET", "/api/events") as res:
-                res.raise_for_status()
-                # The stream replays nothing: catch up on what it missed.
-                await copier.sync(refresh=True)
-                event = ""
-                async for line in res.aiter_lines():
-                    if line.startswith("event:"):
-                        event = line[6:].strip()
-                    elif line.startswith("data:") and event:
-                        with contextlib.suppress(ValueError):
-                            data = json.loads(line[5:])
-                            if isinstance(data, dict) and on_event(copier, event, data):
-                                await copier.sync()
-                    elif not line:
-                        event = ""
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:  # the stream dropped: come back to it
-            log.debug("event stream: %s", exc)
-        await asyncio.sleep(retry)
-
-
-# ---------------------------------------------------------------- assembly -
-
-
 def build(ctx: ExtensionContext) -> Extension:
-    copier = Copier(Ledger.load(ctx.data / "ledger.json"), ctx.api)
-
-    @contextlib.asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        task = asyncio.create_task(follow_events(copier))
-        try:
-            yield
-        finally:
-            task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await task
-
     return Extension(
         static=Path(__file__).parent / "static",
         scripts=["view.js"],
         styles=["view.css"],
-        router=build_router(copier, ctx.data / "prices.json"),
-        lifespan=lifespan,
+        router=build_router(ctx.api, ctx.data / "prices.json"),
     )

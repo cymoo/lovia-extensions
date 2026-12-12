@@ -11,7 +11,7 @@
 https://github.com/cymoo/lovia-extensions/tree/main/usage
 ```
 
-然后重启 `lovia web`。需要 lovia 0.9.446 或更新。
+然后重启 `lovia web`。需要 lovia 0.9.455 或更新。
 
 ## 这一页
 
@@ -28,16 +28,16 @@ https://github.com/cymoo/lovia-extensions/tree/main/usage
 
 ## 怎么计数
 
-lovia 在每次运行结束时记下它用的 token，扩展随即把这些记录抄一份。所以：
+lovia 在每次运行结束时记下它用的 token 和模型，这一页读的就是这些记录。所以：
 
 - **运行结束才计入**，记在结束的那天。还在进行的不算。
 - **后台任务计入发起它的对话**（任务再派的任务也一样），页面会标出对话里有多少
   用在了后台任务上。定时任务计入它所在的对话。
-- **删掉的对话仍然计入。** lovia 删对话时会连同运行记录一起删，扩展自己留了一份，
-  标为"对话已删除"。
+- **删掉的对话仍然计入。** lovia 删对话时会留下它的 token 数，只是不再属于哪个
+  对话；它们合成一行"已删除的对话"。一次删掉全部对话时，这些数也一起删掉。
 - **不计入的**：lovia 自己生成对话标题用的 token，以及其他不记作运行的调用。
-- **模型**取抄录时对话所用的模型，也就是 lovia web 运行期间运行结束的那一刻。
-  装扩展之前的运行，按装扩展时各对话的模型归类。
+- **模型**是运行实际用的模型，以 lovia 的记录为准。lovia 0.9.453 之前的运行没有
+  记下模型，计在"未知模型"下，也没法定价。
 
 ## 费用
 
@@ -48,15 +48,15 @@ token 填上每个模型的价格：输入、输出，以及可选的缓存读�
 
 ## 你的数据
 
-保存在运行 `lovia web` 的这台机器上，`~/.lovia/extensions/usage/data/` 里：
-`ledger.json`（每次运行的 token 数、所属对话的 id 和标题、模型）和
-`prices.json`。更新扩展会保留它们，删除扩展会一并删除。不会发送到任何地方：
-记录都是从你自己的 lovia 服务读来的。
+扩展只保存你填的价格，在运行 `lovia web` 的这台机器上的
+`~/.lovia/extensions/usage/data/prices.json`。更新扩展会保留它，删除扩展会一并
+删除。用量本身每次打开页面时从你自己的 lovia 服务的运行记录读取，不会发送到任何
+地方。
 
 ## 开发
 
 ```bash
-pip install -e usage pytest pytest-asyncio playwright   # 配合 lovia[web] 0.9.446+
+pip install -e usage pytest pytest-asyncio playwright   # 配合 lovia[web] 0.9.455+
 pytest usage                                             # USAGE_SHOTS=<dir> 保留截图
 ```
 
