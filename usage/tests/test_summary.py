@@ -4,7 +4,6 @@ started them, each under the model it names) and how the sums are cut."""
 from __future__ import annotations
 
 from datetime import datetime
-from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -169,10 +168,3 @@ def test_costs_price_cache_tokens_apart() -> None:
     assert got["totals"]["cost"] == pytest.approx(run_cost(run, full))
     assert got["totals"]["unpriced"] == 2_200
     assert [m["cost"] for m in got["models"]] == [pytest.approx(run_cost(run, full)), None, None]
-
-
-def test_a_price_kept_under_a_vendor_prefix_still_counts(tmp_path: Path) -> None:
-    path = tmp_path / "prices.json"
-    path.write_text('{"models": {"anthropic:claude-x": {"input": 3}, "gpt-y": {"input": 1}}}')
-    models = app.load_prices(path).models
-    assert models["claude-x"].input == 3 and models["gpt-y"].input == 1

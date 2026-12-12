@@ -116,12 +116,7 @@ class Prices(BaseModel):
 def load_prices(path: Path) -> Prices:
     if not path.exists():
         return Prices()
-    prices = Prices.model_validate_json(path.read_text("utf-8"))
-    # 0.1.0 keyed a price by its profile's model, vendor prefix and all
-    # ("anthropic:claude-…"); a run record names the model without it.
-    for key in [k for k in prices.models if ":" in k]:
-        prices.models.setdefault(key.split(":", 1)[1], prices.models[key])
-    return prices
+    return Prices.model_validate_json(path.read_text("utf-8"))
 
 
 def _zone(name: str) -> Any:
