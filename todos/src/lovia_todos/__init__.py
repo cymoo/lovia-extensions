@@ -12,10 +12,11 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from lovia.web.extensions import Extension, ExtensionContext
 
-__version__ = "0.1.4"
+__version__ = "0.1.5"
 
-#: The first lovia whose page links an extension's stylesheets (``styles=``).
-REQUIRES_LOVIA = (0, 9, 446)
+#: The first lovia that tells a plugin it runs in a background task
+#: (``lovia.web.is_task_run``).
+REQUIRES_LOVIA = (0, 9, 448)
 
 
 def _check_lovia() -> None:

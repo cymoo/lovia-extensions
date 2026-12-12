@@ -17,7 +17,7 @@ In lovia web, **Settings → Extensions**, install from
 https://github.com/cymoo/lovia-extensions/tree/main/todos
 ```
 
-then restart `lovia web`. It needs lovia 0.9.446 or newer.
+then restart `lovia web`. It needs lovia 0.9.448 or newer.
 
 ## How to-dos are captured
 
@@ -42,8 +42,9 @@ Two costs come with this:
   you intend to do. Strong models catch implied ones too; weaker ones miss
   some. Anything missed, you add on the page.
 
-Only the assistant you talk to gets the tools. Its background tasks take
-their instructions from the assistant, not from you, so they note nothing.
+Only your own chats get the tools. A background task the assistant hands
+off, a fresh one or a fork of the chat, takes its instructions from the
+assistant, not from you, so it notes nothing.
 
 ## The page
 
@@ -83,7 +84,7 @@ of the chats are read from your own lovia server.
 ## Development
 
 ```bash
-pip install -e todos pytest pytest-asyncio playwright   # beside lovia[web] 0.9.446+
+pip install -e todos pytest pytest-asyncio playwright   # beside lovia[web] 0.9.448+
 pytest todos                                             # TODOS_SHOTS=<dir> keeps screenshots
 ```
 

@@ -15,7 +15,7 @@
 https://github.com/cymoo/lovia-extensions/tree/main/todos
 ```
 
-然后重启 `lovia web`。需要 lovia 0.9.446 或更新。
+然后重启 `lovia web`。需要 lovia 0.9.448 或更新。
 
 ## 待办怎么记下来
 
@@ -36,8 +36,8 @@ https://github.com/cymoo/lovia-extensions/tree/main/todos
 - **记不记得全取决于模型。**它只记它认出来的「你打算做的事」。强一些的模型连隐含
   的也能抓到，弱一些的会漏。漏掉的，你在页面上自己加。
 
-工具只给你对话的那个助手。它的后台任务听的是助手的安排，不是你的话，所以什么也
-不记。
+工具只在你自己的对话里有。助手交出去的后台任务，不管是新开的还是 fork 出的，听的是
+助手的安排，不是你的话，所以什么也不记。
 
 ## 页面
 
@@ -70,7 +70,7 @@ https://github.com/cymoo/lovia-extensions/tree/main/todos
 ## 开发
 
 ```bash
-pip install -e todos pytest pytest-asyncio playwright   # 再装上 lovia[web] 0.9.446+
+pip install -e todos pytest pytest-asyncio playwright   # 再装上 lovia[web] 0.9.448+
 pytest todos                                             # TODOS_SHOTS=<目录> 保存截图
 ```
 
