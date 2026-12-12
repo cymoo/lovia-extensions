@@ -62,8 +62,7 @@ The extension keeps only your prices, in
 `~/.lovia/extensions/usage/data/prices.json` on the machine `lovia web` runs
 on. Updating the extension keeps them; removing it deletes them. The usage
 itself is read from your own lovia server's run records each time the page
-loads; nothing is sent anywhere. (0.1.0 kept a `ledger.json` beside the
-prices: it is no longer read, and can be deleted.)
+loads; nothing is sent anywhere.
 
 ## Development
 
