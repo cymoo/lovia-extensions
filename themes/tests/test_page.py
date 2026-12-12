@@ -1,6 +1,6 @@
-"""The themes in a real browser. The page tests are skipped without
+"""The palettes in a real browser. The page tests are skipped without
 Playwright and Chromium; ``THEMES_SHOTS=<dir>`` keeps a screenshot of a chat
-in every theme, light and dark, and of the picker."""
+in every palette, light and dark, and of Settings → Appearance."""
 
 from __future__ import annotations
 
@@ -14,8 +14,13 @@ from lovia.testing import call, text
 playwright = pytest.importorskip("playwright.async_api")
 
 ENTRY = "lovia_themes:extension"
-THEMES = ["folio", "tide", "contrast"]
-#: Tokens a theme sets; "lovia" must give every one of them back as it was.
+PALETTES = ["folio", "tide", "contrast"]
+#: Their names on the page, by language: lovia's own first.
+NAMES = {
+    "en": ["Default", "Folio", "Tide", "Contrast"],
+    "zh": ["默认", "书页", "潮汐", "高对比"],
+}
+#: Tokens a palette sets; "default" must give every one of them back as it was.
 TOKENS = ["--lv-bg", "--lv-surface-2", "--lv-ink", "--lv-muted", "--lv-accent", "--lv-border"]
 
 ANSWER = """Found it: the tax was added per item, then rounded each time.
@@ -104,46 +109,51 @@ async def _tokens(page: Any) -> dict[str, str]:
     )
 
 
-async def _pack(page: Any) -> str | None:
-    return await page.evaluate("document.documentElement.getAttribute('data-lv-pack')")
+async def _palette(page: Any) -> str | None:
+    return await page.evaluate("document.documentElement.getAttribute('data-lv-palette')")
 
 
-async def _pick(page: Any, theme: str) -> None:
-    """Click a theme's card and wait out the cross-fade it starts."""
-    await page.locator(f'.themes-card[data-theme-id="{theme}"]').click()
-    want = "null" if theme == "lovia" else f"'{theme}'"
-    await page.wait_for_function(
-        f"document.documentElement.getAttribute('data-lv-pack') === {want}"
+async def _open_appearance(page: Any, tab: str = "Appearance") -> Any:
+    """Settings → Appearance; its row of palette cards."""
+    await page.click("#settings-btn")
+    await page.get_by_role("tab", name=tab, exact=True).click()
+    return page.locator(".lv-settings-row:has(.lv-palette-pic) [role=radiogroup]")
+
+
+async def _pick(cards: Any, palette: str) -> None:
+    await cards.locator(f'.lv-look-choice[data-value="{palette}"]').click()
+    want = "null" if palette == "default" else f"'{palette}'"
+    await cards.page.wait_for_function(
+        f"document.documentElement.getAttribute('data-lv-palette') === {want}"
     )
 
 
-async def test_a_pick_holds_across_a_reload_and_lovia_gives_its_own_back(
+async def test_a_palette_is_picked_in_appearance_and_default_gives_lovia_back(
     lovia_web: Any, browser: Any
 ) -> None:
     served = await lovia_web("themes", ENTRY)
-    page = await browser.new_page(viewport={"width": 1100, "height": 760})
+    page = await browser.new_page(viewport={"width": 1100, "height": 760}, locale="en-US")
     await page.goto(served.url, wait_until="domcontentloaded")
     await page.evaluate("window.lovia.ready")
     own = await _tokens(page)
 
-    await page.fill("#prompt", "/theme")
-    await page.keyboard.press("Enter")
-    await _pick(page, "folio")
-    assert (await _tokens(page))["--lv-bg"] == "#f7f2e7"
+    cards = await _open_appearance(page)
+    await playwright.expect(cards.locator(".lv-theme-card-name")).to_have_text(NAMES["en"])
+    # Each card is drawn in its palette's own colours, light and dark.
+    half = '.lv-look-choice[data-value="folio"] .lv-palette-half'
+    bg = "(el) => getComputedStyle(el).getPropertyValue('--lv-bg').trim()"
+    assert await cards.locator(f'{half}[data-theme="light"]').evaluate(bg) == "#f7f2e7"
+    assert await cards.locator(f'{half}[data-theme="dark"]').evaluate(bg) == "#1d1915"
 
+    await _pick(cards, "folio")
+    assert (await _tokens(page))["--lv-bg"] == "#f7f2e7"
     await page.reload(wait_until="domcontentloaded")
     await page.evaluate("window.lovia.ready")
-    assert await _pack(page) == "folio"
+    assert await _palette(page) == "folio"
     assert (await _tokens(page))["--lv-bg"] == "#f7f2e7"
-    await page.evaluate("window.lovia.openView('themes')")
-    current = page.locator(".themes-card[data-current]")
-    assert await current.get_attribute("data-theme-id") == "folio"
 
-    await _pick(page, "lovia")
-    assert await _tokens(page) == own
-    await page.reload(wait_until="domcontentloaded")
-    await page.evaluate("window.lovia.ready")
-    assert await _pack(page) is None
+    cards = await _open_appearance(page)
+    await _pick(cards, "default")
     assert await _tokens(page) == own
 
 
@@ -166,25 +176,26 @@ async def _seed(page: Any, served: Any, script: list[Any]) -> None:
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-async def test_every_theme_reads(
+async def test_every_palette_reads(
     lovia_web: Any, script: list[Any], browser: Any, scheme: str
 ) -> None:
     served = await lovia_web("themes", ENTRY)
+    lang = "en" if scheme == "light" else "zh"
     context = await browser.new_context(
         color_scheme=scheme,
         viewport={"width": 1280, "height": 1120},
-        locale="en-US" if scheme == "light" else "zh-CN",
+        locale="en-US" if lang == "en" else "zh-CN",
     )
     page = await context.new_page()
     await page.goto(served.url, wait_until="domcontentloaded")
     await page.evaluate("window.lovia.ready")
     await _seed(page, served, script)
 
-    for theme in ["lovia", *THEMES]:
+    for palette in ["default", *PALETTES]:
         await page.evaluate(
-            "(id) => id === 'lovia' ? localStorage.removeItem('lovia-themes')"
-            " : localStorage.setItem('lovia-themes', id)",
-            theme,
+            "(id) => localStorage.setItem('lovia-appearance', JSON.stringify("
+            "id === 'default' ? {} : { palette: id }))",
+            palette,
         )
         await page.reload(wait_until="domcontentloaded")
         await page.evaluate("window.lovia.ready")
@@ -193,19 +204,18 @@ async def test_every_theme_reads(
         await page.mouse.move(0, 0)
         if os.environ.get("THEMES_SHOTS"):
             await page.wait_for_timeout(800)  # the messages' fade-in
-        await _shot(page, f"chat-{theme}-{scheme}")
-        if theme == "lovia":
+        await _shot(page, f"chat-{palette}-{scheme}")
+        if palette == "default":
             continue  # lovia's own colours are lovia's business
-        floor = 7 if theme == "contrast" else 4.5
+        floor = 7 if palette == "contrast" else 4.5
         for what, sel in READS.items():
             ratios = await page.evaluate(CONTRAST, sel)
             assert ratios, f"{what}: nothing matched {sel}"
-            assert min(ratios) >= floor, f"{theme} {scheme}: {what} at {min(ratios)}:1"
+            assert min(ratios) >= floor, f"{palette} {scheme}: {what} at {min(ratios)}:1"
 
-    await page.evaluate("window.lovia.openView('themes')")
-    await page.locator(".themes-card").first.wait_for()
-    await page.locator('.themes-card[data-theme-id="tide"]').click()
+    cards = await _open_appearance(page, "Appearance" if lang == "en" else "外观")
+    await playwright.expect(cards.locator(".lv-theme-card-name")).to_have_text(NAMES[lang])
+    await _pick(cards, "tide")
     await page.mouse.move(0, 0)
-    await page.wait_for_timeout(300)  # the cross-fade
-    await _shot(page, f"picker-{scheme}")
+    await _shot(page, f"appearance-{scheme}")
     await context.close()

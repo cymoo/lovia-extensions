@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-THEMES = ["folio", "tide", "contrast"]
+PALETTES = ["folio", "tide", "contrast"]
 SHEET = Path(__file__).parents[1] / "src" / "lovia_themes" / "static" / "themes.css"
 
 
@@ -18,11 +18,11 @@ def _block(selector: str) -> dict[str, str]:
 def test_dark_sets_again_every_colour_light_sets() -> None:
     # The sheet is outside lovia's layer: a light colour it sets would beat
     # lovia's own dark one. A var() follows the mode by itself.
-    for theme in THEMES:
-        light = _block(f'[data-lv-pack="{theme}"]')
-        dark = _block(f'[data-lv-pack="{theme}"][data-theme="dark"]')
+    for palette in PALETTES:
+        light = _block(f'[data-lv-palette="{palette}"]')
+        dark = _block(f'[data-theme="dark"][data-lv-palette="{palette}"]')
         missing = {k for k, v in light.items() if not v.startswith("var(")} - dark.keys()
-        assert not missing, (theme, missing)
+        assert not missing, (palette, missing)
 
 
 async def test_the_page_links_the_sheet_and_imports_the_script(lovia_web: Any) -> None:
@@ -31,7 +31,7 @@ async def test_the_page_links_the_sheet_and_imports_the_script(lovia_web: Any) -
     assert rows["themes"]["status"] == "running", rows
     assert "/ext/themes/static/themes.css" in (await served.client.get("/")).text
     sheet = (await served.client.get("/ext/themes/static/themes.css")).text
-    for theme in THEMES:
-        assert f'[data-lv-pack="{theme}"][data-theme="dark"]' in sheet
+    for palette in PALETTES:
+        assert f'[data-theme="dark"][data-lv-palette="{palette}"]' in sheet
     script = (await served.client.get("/ext/themes/static/themes.js")).text
-    assert "registerView('themes'" in script
+    assert "registerPalette(" in script

@@ -16,7 +16,7 @@
 | [todos](todos/README-zh.md) | 一页看全你在各个对话里说过要做的事：助手边聊边记；可勾掉、改、手动加，点一下回到说这话的地方 | `lovia-todos` | Beta |
 | [telegram](telegram/README-zh.md) | 用你自己的机器人在 Telegram 里和助手聊天：流式回答、审批按钮，图片、文件、语音双向收发 | `lovia-telegram` | Beta |
 | [bookmarks](bookmarks/README-zh.md) | 收藏任意一条消息，你的或助手的；一页列出全部，点一下回到那条消息 | `lovia-bookmarks` | Beta |
-| [themes](themes/README-zh.md) | 三套完整配色，浅色深色各一版：书页（暖纸）、潮汐（深海蓝）、高对比（AAA 级文字）；用 `/theme` 挑选 | `lovia-themes` | Beta |
+| [themes](themes/README-zh.md) | 三套完整配色，浅色深色各一版：书页（暖纸）、潮汐（深海蓝）、高对比（AAA 级文字）；在设置 → 外观里挑选 | `lovia-themes` | Beta |
 | [usage](usage/README-zh.md) | 助手用了多少 token：按天、按模型、按对话，按你填的价格算费用 | `lovia-usage` | Beta |
 | [notify](notify/README-zh.md) | 回答好了、运行出错、助手在等你时推送到手机，经 ntfy、Bark 或 Webhook | `lovia-notify` | Beta |
 
