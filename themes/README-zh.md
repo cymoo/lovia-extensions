@@ -17,7 +17,7 @@
 https://github.com/cymoo/lovia-extensions/tree/main/themes
 ```
 
-然后重启 `lovia web`。需要 lovia 0.9.456 或更新。
+然后重启 `lovia web`。需要 lovia 0.9.457 或更新。
 
 ## 使用
 

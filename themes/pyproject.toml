@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lovia-themes"
-version = "0.1.1"
+version = "0.1.2"
 description = "Colour themes for lovia web: whole palettes in light and dark"
 readme = "README.md"
 license = "MIT"

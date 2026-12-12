@@ -189,8 +189,11 @@
 
 /* ---- What every palette here derives the same way ------------------------- */
 /* A warning's and an error's fill and edge are their own colour on the
-   palette's surface, so they never bring lovia's neutral tints along. */
+   palette's surface, so they never bring lovia's neutral tints along. Code
+   comments read at AA, kept quiet by the italic and a lower contrast than
+   the code's. */
 :is([data-lv-palette="folio"], [data-lv-palette="tide"], [data-lv-palette="contrast"]) {
+  --lv-code-comment: var(--lv-muted);
   --lv-warn-soft: color-mix(in srgb, var(--lv-warn) 9%, var(--lv-surface));
   --lv-warn-border: color-mix(in srgb, var(--lv-warn) 34%, var(--lv-surface));
   --lv-danger-soft: color-mix(in srgb, var(--lv-danger) 8%, var(--lv-surface));
@@ -208,12 +211,4 @@
 [data-theme="dark"][data-lv-palette="contrast"] {
   --lv-warn-border: var(--lv-warn);
   --lv-danger-border: var(--lv-danger);
-}
-
-/* lovia's code comments are its faintest ink, with no token of their own;
-   here they read at AA, kept quiet by the italic and a lower contrast than
-   the code's. */
-:is([data-lv-palette="folio"], [data-lv-palette="tide"], [data-lv-palette="contrast"])
-  :is(.hljs-comment, .hljs-quote) {
-  color: var(--lv-muted);
 }
