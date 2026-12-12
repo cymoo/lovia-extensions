@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from lovia.web.extensions import Extension, ExtensionContext
 
-__version__ = "0.1.4"
+__version__ = "0.1.5"
 
 #: The first lovia whose extensions this one is written against.
 REQUIRES_LOVIA = (0, 9, 447)
