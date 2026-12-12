@@ -11,7 +11,7 @@ from fastapi import APIRouter
 from lovia import Agent, RunContext, ToolError, tool
 from lovia.plugins import PluginInstance
 from lovia.web.extensions import Extension, ExtensionContext
-from lovia.workspace.tools import path_permission
+from lovia.workspace import path_permission
 from pydantic import BaseModel, Field
 
 from .bridge import Bridge
