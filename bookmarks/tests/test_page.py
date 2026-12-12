@@ -115,6 +115,13 @@ async def test_bookmark_list_and_land(
         "aria-pressed", "false"
     )
 
+    # Rewinding the last turn takes the reply's bookmark out of the chat.
+    entries = (await served.client.get(f"/api/sessions/{migrate}")).json()["entries"]
+    last = [m["ref"] for m in entries if m["role"] == "user"][-1]
+    async with page.expect_response(lambda r: "/ext/bookmarks/rewound/" in r.url):
+        res = await served.client.post(f"/api/sessions/{migrate}/rewind", json={"ref": last})
+        assert res.status_code == 200, res.text
+
     # 2. The page: newest first; a deleted chat shows as gone; a note.
     assert (await served.client.delete(f"/api/sessions/{gone}")).status_code == 200
     await page.goto(f"{served.url}/?view=bookmarks", wait_until="domcontentloaded")
@@ -124,6 +131,7 @@ async def test_bookmark_list_and_land(
     await expect(rows).to_have_count(3)
     await expect(view.locator(".bookmarks-head p")).to_have_text("3 条")
     await expect(rows.nth(0).locator(".bookmarks-src")).to_contain_text("助手")
+    await expect(rows.nth(0).locator(".bookmarks-gone")).to_have_text("消息已不在对话里")
     await expect(rows.nth(1).locator(".bookmarks-text")).to_have_text(
         "旧库迁到新集群，怎么做最稳妥？"
     )

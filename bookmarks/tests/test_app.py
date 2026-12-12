@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from lovia.testing import call, text
+from lovia.testing import text
 
-from lovia_bookmarks.app import excerpt, locate
+from lovia_bookmarks.app import excerpt
 from lovia_bookmarks.store import Store
 
 ENTRY = "lovia_bookmarks:extension"
@@ -24,12 +24,20 @@ async def _chat(served: Any, script: list[Any], *turns: tuple[str, str]) -> str:
     return session
 
 
-async def _messages(served: Any, session: str) -> list[dict[str, Any]]:
-    return (await served.client.get(f"/api/sessions/{session}")).json()["entries"]
-
-
-def _ref(messages: list[dict[str, Any]], question: str) -> str:
-    return next(m["ref"] for m in messages if m["role"] == "user" and m["content"] == question)
+async def _bookmark(served: Any, session: str, question: str, role: str) -> Any:
+    """Bookmark a question or its answer, as the message action does."""
+    messages = (await served.client.get(f"/api/sessions/{session}")).json()["entries"]
+    i = next(i for i, m in enumerate(messages) if m["role"] == "user" and m["content"] == question)
+    msg = messages[i] if role == "user" else messages[i + 1]
+    body = {
+        "session_id": session,
+        "ref": messages[i]["ref"],
+        "role": role,
+        "run": msg["at"]["run"],
+        "index": msg["at"]["first"],
+        "text": msg["content"],
+    }
+    return await served.client.post("/ext/bookmarks/items", json=body)
 
 
 async def test_bookmark_list_and_gone(lovia_web: Any, script: list[Any]) -> None:
@@ -37,39 +45,19 @@ async def test_bookmark_list_and_gone(lovia_web: Any, script: list[Any]) -> None
     session = await _chat(
         served, script, ("first question", "first **answer**"), ("second question", "second")
     )
-    messages = await _messages(served, session)
-    second = _ref(messages, "second question")
 
     # A question and its reply are two bookmarks under one ref.
-    res = await served.client.post(
-        "/ext/bookmarks/items",
-        json={"session_id": session, "ref": second, "role": "user", "text": "second question"},
-    )
+    res = await _bookmark(served, session, "second question", "user")
     assert res.status_code == 201, res.text
     asked = res.json()
-    res = await served.client.post(
-        "/ext/bookmarks/items",
-        json={"session_id": session, "ref": second, "role": "assistant", "text": "second"},
-    )
-    answered = res.json()
-    assert (asked["run"], answered["run"]) == (second.split(":")[0],) * 2
-    assert answered["index"] > asked["index"]
-    # Landing on it is what the page does with these: the entries are the messages'.
-    question = next(m for m in messages if m.get("ref") == second)
-    assert question["at"]["first"] == asked["index"]
+    answered = (await _bookmark(served, session, "second question", "assistant")).json()
+    assert answered["ref"] == asked["ref"] and answered["index"] > asked["index"]
 
     # Bookmarking again changes nothing.
-    again = await served.client.post(
-        "/ext/bookmarks/items",
-        json={"session_id": session, "ref": second, "role": "user", "text": "x"},
-    )
+    again = await _bookmark(served, session, "second question", "user")
     assert again.status_code == 200 and again.json()["id"] == asked["id"]
 
-    first = _ref(messages, "first question")
-    await served.client.post(
-        "/ext/bookmarks/items",
-        json={"session_id": session, "ref": first, "role": "assistant", "text": "first **answer**"},
-    )
+    await _bookmark(served, session, "first question", "assistant")
     await served.client.patch(f"/api/sessions/{session}", json={"title": "Plans"})
     listed = (await served.client.get("/ext/bookmarks/listing")).json()
     assert [(b["role"], b["excerpt"]) for b in listed] == [
@@ -81,8 +69,10 @@ async def test_bookmark_list_and_gone(lovia_web: Any, script: list[Any]) -> None
     assert all(b["gone"] is None for b in listed)
 
     # Rewound: the second turn's two are gone; the first stays.
-    res = await served.client.post(f"/api/sessions/{session}/rewind", json={"ref": second})
+    res = await served.client.post(f"/api/sessions/{session}/rewind", json={"ref": asked["ref"]})
     assert res.status_code == 200, res.text
+    res = await served.client.post(f"/ext/bookmarks/rewound/{session}")
+    assert res.status_code == 204
     listed = (await served.client.get("/ext/bookmarks/listing")).json()
     assert [b["gone"] for b in listed] == [None, "message", "message"]
 
@@ -95,13 +85,7 @@ async def test_bookmark_list_and_gone(lovia_web: Any, script: list[Any]) -> None
 async def test_note_remove_restore(lovia_web: Any, script: list[Any]) -> None:
     served = await lovia_web("bookmarks", ENTRY)
     session = await _chat(served, script, ("hello", "hi"))
-    ref = _ref(await _messages(served, session), "hello")
-    made = (
-        await served.client.post(
-            "/ext/bookmarks/items",
-            json={"session_id": session, "ref": ref, "role": "user", "text": "hello"},
-        )
-    ).json()
+    made = (await _bookmark(served, session, "hello", "user")).json()
 
     res = await served.client.patch(
         f"/ext/bookmarks/items/{made['id']}", json={"note": "  read   later "}
@@ -115,25 +99,12 @@ async def test_note_remove_restore(lovia_web: Any, script: list[Any]) -> None:
     assert back.status_code == 201
     assert (await served.client.get("/ext/bookmarks/items")).json() == [res.json()]
 
-    # A chat or a message that is not there is refused.
+    # A chat that is not there is refused.
     missing = await served.client.post(
         "/ext/bookmarks/items",
-        json={"session_id": session, "ref": "no-run:0", "role": "user", "text": "?"},
+        json={"session_id": "nope", "ref": "r:0", "role": "user", "run": "r", "index": 0},
     )
     assert missing.status_code == 404
-
-
-async def test_a_reply_after_tool_calls_lands_on_its_first_answer(
-    lovia_web: Any, script: list[Any]
-) -> None:
-    served = await lovia_web("bookmarks", ENTRY)
-    script.append(call("current_time", {}))
-    session = await _chat(served, script, ("what time is it", "noon"))
-    messages = await _messages(served, session)
-    ref = _ref(messages, "what time is it")
-    run, index = locate(messages, ref, "assistant") or ("", -1)
-    reply = [m for m in messages if m.get("at") and m["at"]["run"] == run][1]
-    assert reply["role"] == "assistant" and reply["at"]["first"] == index
 
 
 def test_excerpt() -> None:
@@ -147,6 +118,7 @@ def test_excerpt() -> None:
 def test_store_survives_a_restart(tmp_path: Any) -> None:
     store = Store(tmp_path / "b.json")
     made = store.add(session_id="s", ref="r:0", role="user", run="r", index=0, excerpt="x")
+    store.lose({made.id})
     again = Store(tmp_path / "b.json")
-    assert again.find("s", "r:0", "user") == made
+    assert again.find("s", "r:0", "user") == made and made.lost
     assert again.find("s", "r:0", "assistant") is None

@@ -1,9 +1,9 @@
-"""The routes the message action and the Bookmarks page use. Everything about
-a chat comes from lovia's own ``GET /api/sessions/{id}``, over ``ctx.api``."""
+"""The routes the message action and the Bookmarks page use. What a chat is
+called, and whether it is still there, comes from lovia's own
+``GET /api/sessions?ids=``, over ``ctx.api``."""
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import re
 from pathlib import Path
@@ -19,6 +19,8 @@ log = logging.getLogger("lovia_bookmarks")
 
 #: Longest excerpt kept of a message.
 EXCERPT_MAX = 280
+#: The most chats one ``GET /api/sessions?ids=`` reads.
+IDS_MAX = 100
 
 _LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 _MARKS = re.compile(r"^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+|\d+[.)]\s+)|[*_`~]{1,3}", re.M)
@@ -28,22 +30,6 @@ def excerpt(markdown: str) -> str:
     """A message's Markdown as one plain line, cut short."""
     text = " ".join(_MARKS.sub("", _LINK.sub(r"\1", markdown)).split())
     return text[: EXCERPT_MAX - 1] + "…" if len(text) > EXCERPT_MAX else text
-
-
-def locate(entries: list[dict[str, Any]], ref: str, role: Role) -> tuple[str, int] | None:
-    """The ``{run, index}`` of a message as a message action names it: a user
-    message by its ref, a reply by its question's — the reply's first answer."""
-    for i, msg in enumerate(entries):
-        if msg.get("role") != "user" or msg.get("ref") != ref:
-            continue
-        if role == "user":
-            at = msg.get("at")
-        else:
-            after = entries[i + 1 :]
-            ends = next((j for j, m in enumerate(after) if m.get("role") == "user"), len(after))
-            at = next((m.get("at") for m in after[:ends] if m.get("role") == "assistant"), None)
-        return (at["run"], at["first"]) if at else None
-    return None
 
 
 def holds(entries: list[dict[str, Any]], run: str, index: int) -> bool:
@@ -58,6 +44,9 @@ class BookmarkIn(BaseModel):
     session_id: str
     ref: str
     role: Role
+    #: The message action's ``msg.entry``.
+    run: str
+    index: int
     text: str = Field(default="", max_length=1_000_000)
 
 
@@ -73,10 +62,14 @@ class BookmarkOut(Bookmark):
 def build_router(store: Store, api: Any) -> APIRouter:
     router = APIRouter()
 
-    async def chat(session_id: str) -> dict[str, Any] | None:
-        res = await api.get(f"/api/sessions/{session_id}")
-        res.raise_for_status()
-        return res.json()
+    async def chats(ids: list[str]) -> dict[str, dict[str, Any]]:
+        """Those chats' rows by id; a deleted chat's is left out."""
+        rows: list[dict[str, Any]] = []
+        for i in range(0, len(ids), IDS_MAX):
+            res = await api.get("/api/sessions", params={"ids": ",".join(ids[i : i + IDS_MAX])})
+            res.raise_for_status()
+            rows += res.json()
+        return {row["id"]: row for row in rows}
 
     @router.get("/items", response_model=list[Bookmark])
     async def items() -> list[Bookmark]:
@@ -86,56 +79,56 @@ def build_router(store: Store, api: Any) -> APIRouter:
     @router.post("/items", response_model=Bookmark, status_code=201)
     async def add(body: BookmarkIn, response: Response) -> Bookmark:
         key = (body.session_id, body.ref, body.role)
-        detail = None
-        if store.find(*key) is None:
-            detail = await chat(body.session_id)
-        # Asked again: another tab may have added it while the chat was read.
-        if (same := store.find(*key)) is not None:
-            response.status_code = 200
-            return same
-        assert detail is not None
-        if detail.get("exists") is False:
-            raise HTTPException(404, "no such chat")
-        place = locate(detail.get("entries") or [], body.ref, body.role)
-        if place is None:
-            raise HTTPException(404, "that message is not in the chat")
-        return store.add(
-            session_id=body.session_id,
-            ref=body.ref,
-            role=body.role,
-            run=place[0],
-            index=place[1],
-            excerpt=excerpt(body.text),
-            title=detail.get("title"),
-        )
+        if (same := store.find(*key)) is None:
+            found = await chats([body.session_id])  # its title, and that it is there
+            # Asked again: another tab may have added it while the chat was read.
+            if (same := store.find(*key)) is None:
+                if body.session_id not in found:
+                    raise HTTPException(404, "no such chat")
+                return store.add(
+                    session_id=body.session_id,
+                    ref=body.ref,
+                    role=body.role,
+                    run=body.run,
+                    index=body.index,
+                    excerpt=excerpt(body.text),
+                    title=found[body.session_id].get("title"),
+                )
+        response.status_code = 200
+        return same
 
     @router.get("/listing", response_model=list[BookmarkOut])
     async def listing() -> list[BookmarkOut]:
         """Every bookmark, newest first, with whether its chat and its message
-        are still there. Each chat is read once."""
+        are still there."""
         bookmarks = store.all()
-        ids = sorted({b.session_id for b in bookmarks})
-
-        async def one(session_id: str) -> dict[str, Any] | None:
-            try:
-                return await chat(session_id)
-            except Exception as exc:  # unknown is not gone: show it as it was
-                log.warning("chat %s: %s", session_id, exc)
-                return None
-
-        chats = dict(zip(ids, await asyncio.gather(*(one(sid) for sid in ids)), strict=True))
+        try:
+            found: dict[str, dict[str, Any]] | None = await chats(
+                sorted({b.session_id for b in bookmarks})
+            )
+        except Exception as exc:  # unknown is not gone: show them as they were
+            log.warning("chats: %s", exc)
+            found = None
         out = []
         for b in bookmarks:
-            gone = None
-            detail = chats[b.session_id]
-            if detail is not None and detail.get("exists") is False:
+            gone = "message" if b.lost else None
+            if found is not None and b.session_id not in found:
                 gone = "chat"
-            elif detail is not None:
-                store.retitle(b.session_id, detail.get("title"))
-                if not holds(detail.get("entries") or [], b.run, b.index):
-                    gone = "message"
+            elif found is not None:
+                store.retitle(b.session_id, found[b.session_id].get("title"))
             out.append(BookmarkOut(**b.model_dump(), gone=gone))
         return out
+
+    @router.post("/rewound/{session_id}", status_code=204)
+    async def rewound(session_id: str) -> Response:
+        """The chat was rewound: mark the bookmarks whose message it cut."""
+        kept = [b for b in store.all() if b.session_id == session_id and not b.lost]
+        if kept:
+            res = await api.get(f"/api/sessions/{session_id}")
+            res.raise_for_status()
+            entries = res.json().get("entries") or []
+            store.lose({b.id for b in kept if not holds(entries, b.run, b.index)})
+        return Response(status_code=204)
 
     @router.patch("/items/{bookmark_id}", response_model=Bookmark)
     async def note(bookmark_id: str, body: NotePatch) -> Bookmark:
