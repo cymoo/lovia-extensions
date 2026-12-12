@@ -1,0 +1,479 @@
+/* lovia-themes: whole palettes, each in light and dark.
+
+   A theme sets lovia's public --lv- tokens under data-lv-pack, an attribute
+   lovia never sets: with none, nothing here applies and lovia looks exactly
+   its own. This sheet is outside lovia's cascade layer, so it wins over all
+   of lovia's rules, Settings → Appearance's accent and background tone
+   included: a theme is one palette, decided as a whole. It also means a
+   token a theme sets in light must be set again in dark: lovia's dark value
+   would lose to the light one here.
+
+   The selectors are bare attributes, not html[…], on purpose: the picker's
+   previews are elements carrying the same data-theme and data-lv-pack, so
+   they draw with these very tokens.
+
+   Syntax colours are no token in lovia: each theme names its own below
+   (--themes-kw …), and the .hljs rules at the end put them on the code. */
+
+/* ---- Folio: warm paper, brown-black ink, a madder accent ----------------- */
+[data-lv-pack="folio"] {
+  --lv-bg: #f7f2e7;
+  --lv-sidebar-surface: #efe8d8;
+  --lv-sidebar-edge: #e4dac6;
+  --lv-surface: #fbf8f1;
+  --lv-surface-2: #efe7d6;
+  --lv-surface-3: #e5dbc6;
+  --lv-border: #e2d8c4;
+  --lv-border-strong: #cdbfa3;
+  --lv-ink: #2b2219;
+  --lv-ink-2: #4a3d2f;
+  --lv-muted: #685946;
+  --lv-muted-2: #82725e;
+  --lv-accent: #a34a28;
+  --lv-on-accent: #fffaf3;
+  --lv-warn: #9a5a0e;
+  --lv-danger: #b23a2c;
+  --lv-ok: #4f7a2a;
+  --lv-shadow-xs: 0 1px 2px rgba(70, 45, 15, 0.06);
+  --lv-shadow-sm: 0 1px 2px rgba(70, 45, 15, 0.05), 0 2px 8px -2px rgba(70, 45, 15, 0.08);
+  --lv-shadow-md: 0 1px 3px rgba(70, 45, 15, 0.05), 0 8px 24px -8px rgba(70, 45, 15, 0.14);
+  --lv-shadow-lg: 0 4px 12px -2px rgba(70, 45, 15, 0.08), 0 20px 56px -12px rgba(70, 45, 15, 0.2);
+  --themes-kw: #8a3550;
+  --themes-str: #4f6b1f;
+  --themes-num: #a0501a;
+  --themes-fn: #2d5a80;
+  --themes-attr: #80601a;
+  --themes-bi: #2b6b62;
+}
+[data-lv-pack="folio"][data-theme="dark"] {
+  --lv-bg: #1d1915;
+  --lv-sidebar-surface: #181410;
+  --lv-sidebar-edge: transparent;
+  --lv-surface: #241f1a;
+  --lv-surface-2: #2c2620;
+  --lv-surface-3: #372f27;
+  --lv-border: #332c24;
+  --lv-border-strong: #473d32;
+  --lv-ink: #ebe1cf;
+  --lv-ink-2: #cfc2ab;
+  --lv-muted: #a5967f;
+  --lv-muted-2: #8a7c68;
+  --lv-accent: #e0915f;
+  --lv-on-accent: #2a150a;
+  --lv-warn: #e0a85a;
+  --lv-danger: #ec7a66;
+  --lv-ok: #a8c46c;
+  --lv-shadow-xs: 0 1px 2px rgba(8, 5, 2, 0.35);
+  --lv-shadow-sm: 0 1px 2px rgba(8, 5, 2, 0.35), 0 2px 8px -2px rgba(8, 5, 2, 0.4);
+  --lv-shadow-md: 0 2px 4px rgba(8, 5, 2, 0.35), 0 10px 28px -8px rgba(8, 5, 2, 0.55);
+  --lv-shadow-lg: 0 4px 12px -2px rgba(8, 5, 2, 0.45), 0 20px 56px -12px rgba(8, 5, 2, 0.65);
+  --themes-kw: #e59aa6;
+  --themes-str: #b4c77a;
+  --themes-num: #e8a970;
+  --themes-fn: #8fb7d8;
+  --themes-attr: #dcc07c;
+  --themes-bi: #86c4b4;
+}
+
+/* ---- Tide: deep sea-blue at night, morning fog by day, sea-glass accent -- */
+[data-lv-pack="tide"] {
+  --lv-bg: #f6f8fb;
+  --lv-sidebar-surface: #ebf0f5;
+  --lv-sidebar-edge: #dfe6ee;
+  --lv-surface: #fcfdfe;
+  --lv-surface-2: #e9eef4;
+  --lv-surface-3: #dce4ed;
+  --lv-border: #dde4ec;
+  --lv-border-strong: #c4cfdc;
+  --lv-ink: #0f1c2b;
+  --lv-ink-2: #2a3b4f;
+  --lv-muted: #4f6075;
+  --lv-muted-2: #6e7f94;
+  --lv-accent: #1c6f8f;
+  --lv-on-accent: #ffffff;
+  --lv-warn: #9a5d0c;
+  --lv-danger: #b8383a;
+  --lv-ok: #1f7a5a;
+  --lv-shadow-xs: 0 1px 2px rgba(15, 35, 60, 0.05);
+  --lv-shadow-sm: 0 1px 2px rgba(15, 35, 60, 0.05), 0 2px 8px -2px rgba(15, 35, 60, 0.08);
+  --lv-shadow-md: 0 1px 3px rgba(15, 35, 60, 0.05), 0 8px 24px -8px rgba(15, 35, 60, 0.13);
+  --lv-shadow-lg: 0 4px 12px -2px rgba(15, 35, 60, 0.07), 0 20px 56px -12px rgba(15, 35, 60, 0.2);
+  --themes-kw: #5b3fa8;
+  --themes-str: #1f7350;
+  --themes-num: #a8501f;
+  --themes-fn: #1f5d99;
+  --themes-attr: #8a6312;
+  --themes-bi: #127080;
+}
+[data-lv-pack="tide"][data-theme="dark"] {
+  --lv-bg: #0e1622;
+  --lv-sidebar-surface: #0a111b;
+  --lv-sidebar-edge: transparent;
+  --lv-surface: #131d2b;
+  --lv-surface-2: #192536;
+  --lv-surface-3: #223044;
+  --lv-border: #1d2939;
+  --lv-border-strong: #2c3b51;
+  --lv-ink: #dce5f0;
+  --lv-ink-2: #b6c3d4;
+  --lv-muted: #8a9bb1;
+  --lv-muted-2: #6a7c93;
+  --lv-accent: #5ec2d4;
+  --lv-on-accent: #04222a;
+  --lv-warn: #e6b062;
+  --lv-danger: #f07b78;
+  --lv-ok: #6fd3a8;
+  --lv-shadow-xs: 0 1px 2px rgba(0, 4, 12, 0.4);
+  --lv-shadow-sm: 0 1px 2px rgba(0, 4, 12, 0.4), 0 2px 8px -2px rgba(0, 4, 12, 0.4);
+  --lv-shadow-md: 0 2px 4px rgba(0, 4, 12, 0.4), 0 10px 28px -8px rgba(0, 4, 12, 0.6);
+  --lv-shadow-lg: 0 4px 12px -2px rgba(0, 4, 12, 0.5), 0 20px 56px -12px rgba(0, 4, 12, 0.7);
+  --themes-kw: #a9b2f5;
+  --themes-str: #8fd3b0;
+  --themes-num: #f0a98b;
+  --themes-fn: #7fbff0;
+  --themes-attr: #e2c98b;
+  --themes-bi: #6fd0d8;
+}
+
+/* ---- Contrast: black and white, edges you can see, every text tier AAA -- */
+[data-lv-pack="contrast"] {
+  --lv-bg: #ffffff;
+  --lv-sidebar-surface: #f3f3f3;
+  --lv-sidebar-edge: var(--lv-border);
+  --lv-sidebar-hover: #e6e6e6;
+  --lv-sidebar-active: #d6dff0;
+  --lv-surface: #ffffff;
+  --lv-surface-2: #efefef;
+  --lv-surface-3: #e0e0e0;
+  --lv-border: #8c8c8c;
+  --lv-border-strong: #5a5a5a;
+  --lv-ink: #000000;
+  --lv-ink-2: #141414;
+  --lv-muted: #383838;
+  --lv-muted-2: #444444;
+  --lv-accent: #0b4fc8;
+  --lv-on-accent: #ffffff;
+  --lv-user-border: var(--lv-border);
+  --lv-float-border: var(--lv-border-strong);
+  --lv-warn: #7a4500;
+  --lv-danger: #a3121e;
+  --lv-ok: #0a5419;
+  --themes-kw: #6b1a9e;
+  --themes-str: #0a5419;
+  --themes-num: #7f2f00;
+  --themes-fn: #0b3f9e;
+  --themes-attr: #6a4a00;
+  --themes-bi: #00505b;
+}
+[data-lv-pack="contrast"][data-theme="dark"] {
+  --lv-bg: #000000;
+  --lv-sidebar-surface: #0c0c0c;
+  --lv-sidebar-hover: #1a1a1a;
+  --lv-sidebar-active: #2c2c2c;
+  --lv-surface: #0c0c0c;
+  --lv-surface-2: #1a1a1a;
+  --lv-surface-3: #2c2c2c;
+  --lv-border: #7a7a7a;
+  --lv-border-strong: #b0b0b0;
+  --lv-ink: #ffffff;
+  --lv-ink-2: #f2f2f2;
+  --lv-muted: #d0d0d0;
+  --lv-muted-2: #bababa;
+  --lv-accent: #ffd60a;
+  --lv-on-accent: #000000;
+  --lv-warn: #ffc266;
+  --lv-danger: #ff8a80;
+  --lv-ok: #8ef0a0;
+  --themes-kw: #d6b0ff;
+  --themes-str: #8ef0a0;
+  --themes-num: #ffb877;
+  --themes-fn: #8cc8ff;
+  --themes-attr: #ffe08a;
+  --themes-bi: #7fe8f0;
+}
+
+/* ---- What every theme derives the same way -------------------------------- */
+/* A warning's and an error's fill and edge are their own colour on the
+   theme's surface, so they never bring lovia's neutral tints along. */
+[data-lv-pack] {
+  --lv-warn-soft: color-mix(in srgb, var(--lv-warn) 9%, var(--lv-surface));
+  --lv-warn-border: color-mix(in srgb, var(--lv-warn) 34%, var(--lv-surface));
+  --lv-danger-soft: color-mix(in srgb, var(--lv-danger) 8%, var(--lv-surface));
+  --lv-danger-border: color-mix(in srgb, var(--lv-danger) 30%, var(--lv-surface));
+  --lv-danger-hover: color-mix(in srgb, var(--lv-danger) 86%, black);
+}
+[data-lv-pack][data-theme="dark"] {
+  --lv-warn-soft: color-mix(in srgb, var(--lv-warn) 10%, var(--lv-bg));
+  --lv-warn-border: color-mix(in srgb, var(--lv-warn) 36%, var(--lv-bg));
+  --lv-danger-soft: color-mix(in srgb, var(--lv-danger) 10%, var(--lv-bg));
+  --lv-danger-border: color-mix(in srgb, var(--lv-danger) 34%, var(--lv-bg));
+  --lv-danger-hover: color-mix(in srgb, var(--lv-danger) 86%, white);
+}
+[data-lv-pack="contrast"],
+[data-lv-pack="contrast"][data-theme="dark"] {
+  --lv-warn-border: var(--lv-warn);
+  --lv-danger-border: var(--lv-danger);
+}
+
+/* lovia's own classes for highlight.js, with the theme's colours. */
+[data-lv-pack] :is(.hljs-keyword, .hljs-selector-tag, .hljs-type) { color: var(--themes-kw); }
+[data-lv-pack] :is(.hljs-string, .hljs-addition) { color: var(--themes-str); }
+[data-lv-pack] :is(.hljs-number, .hljs-literal) { color: var(--themes-num); }
+[data-lv-pack] :is(.hljs-title, .hljs-name, .hljs-function) { color: var(--themes-fn); }
+[data-lv-pack] :is(.hljs-attr, .hljs-attribute) { color: var(--themes-attr); }
+[data-lv-pack] .hljs-built_in { color: var(--themes-bi); }
+/* lovia's comments are its faintest ink; here they read at AA, kept quiet
+   by the italic and a lower contrast than the code's. */
+[data-lv-pack] :is(.hljs-comment, .hljs-quote) { color: var(--lv-muted); }
+
+/* A switch cross-fades (themes.js starts it); this is its pace. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
+}
+
+/* ---- The picker ------------------------------------------------------------ */
+.themes {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 8px 4px 64px;
+}
+.themes-head h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--lv-ink);
+}
+.themes-head p,
+.themes-note {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--lv-muted);
+}
+.themes-note {
+  margin-top: 18px;
+}
+.themes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+.themes-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 10px 12px;
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius-lg);
+  background: var(--lv-surface);
+  cursor: pointer;
+  transition:
+    border-color var(--lv-t-fast) var(--lv-ease),
+    box-shadow var(--lv-t-fast) var(--lv-ease),
+    transform var(--lv-t-fast) var(--lv-ease);
+}
+.themes-card:hover {
+  border-color: var(--lv-border-strong);
+  box-shadow: var(--lv-shadow-sm);
+  transform: translateY(-1px);
+}
+.themes-card[data-current] {
+  border-color: var(--lv-accent);
+  box-shadow: 0 0 0 1px var(--lv-accent);
+}
+.themes-card:has(:focus-visible) {
+  outline: 2px solid var(--lv-muted);
+  outline-offset: 2px;
+}
+.themes-card input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.themes-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.themes-label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 4px;
+}
+.themes-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--lv-ink);
+}
+.themes-line {
+  padding: 0 4px;
+  margin-top: -6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--lv-muted);
+}
+.themes-using {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--lv-accent-text);
+}
+.themes-using svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* A tiny chat in a theme's own tokens: the element carries data-theme and
+   data-lv-pack, so lovia's token blocks and the ones above both land on it. */
+.themes-mini {
+  display: flex;
+  height: 104px;
+  overflow: hidden;
+  border-radius: var(--lv-radius-sm);
+  background: var(--lv-bg);
+  box-shadow: inset 0 0 0 1px var(--lv-border);
+}
+.themes-mini-side {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 27%;
+  padding: 10px 5px;
+  background: var(--lv-sidebar-surface);
+  border-right: 1px solid var(--lv-sidebar-edge);
+}
+.themes-mini-side i {
+  height: 3px;
+  margin: 0 4px;
+  border-radius: 2px;
+  background: var(--lv-muted-2);
+  opacity: 0.6;
+}
+.themes-mini-side i:nth-child(2) {
+  width: 70%;
+}
+.themes-mini-side b {
+  position: relative;
+  height: 11px;
+  border-radius: 4px;
+  background: var(--lv-sidebar-active);
+}
+.themes-mini-side b::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 3px;
+  width: 1.5px;
+  height: 5px;
+  border-radius: 1px;
+  background: var(--lv-accent);
+}
+.themes-mini-side b::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  right: 6px;
+  top: 4px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--lv-ink);
+}
+.themes-mini-main {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 9px 0;
+}
+.themes-mini-bubble {
+  align-self: flex-end;
+  width: 46%;
+  padding: 4px 5px;
+  border-radius: 6px;
+  background: var(--lv-user-surface);
+  box-shadow: inset 0 0 0 1px var(--lv-user-border);
+}
+.themes-mini-bubble i,
+.themes-mini-text i {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--lv-ink);
+}
+.themes-mini-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+}
+.themes-mini-text i {
+  background: var(--lv-ink-2);
+}
+.themes-mini-text i:nth-child(2) {
+  width: 82%;
+  background: linear-gradient(
+    to right,
+    var(--lv-ink-2) 0 46%,
+    transparent 46% 50%,
+    var(--lv-accent-text) 50% 74%,
+    transparent 74% 78%,
+    var(--lv-ink-2) 78%
+  );
+}
+.themes-mini-code {
+  display: flex;
+  gap: 3px;
+  padding: 5px 6px;
+  border-radius: 4px;
+  background: var(--lv-surface-2);
+  box-shadow: inset 0 0 0 1px var(--lv-border);
+}
+[data-theme="dark"] .themes-mini-code {
+  background: color-mix(in srgb, var(--lv-surface) 60%, var(--lv-bg));
+}
+.themes-mini-code i {
+  height: 3px;
+  border-radius: 2px;
+}
+.themes-mini-code i:nth-child(1) { width: 14%; background: var(--themes-kw); }
+.themes-mini-code i:nth-child(2) { width: 22%; background: var(--themes-fn); }
+.themes-mini-code i:nth-child(3) { width: 30%; background: var(--themes-str); }
+.themes-mini-composer {
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  bottom: 7px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--lv-surface);
+  box-shadow: inset 0 0 0 1px var(--lv-border-strong);
+}
+.themes-mini-composer::after {
+  content: "";
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--lv-accent);
+}
+/* lovia's own syntax colours (styles.css, "HLJS theme"), for its preview. */
+.themes-mini[data-theme="light"]:not([data-lv-pack]) {
+  --themes-kw: #7b3fa3;
+  --themes-fn: #3b5ea0;
+  --themes-str: #2d7a4a;
+}
+.themes-mini[data-theme="dark"]:not([data-lv-pack]) {
+  --themes-kw: #b7a4f0;
+  --themes-fn: #79b0f2;
+  --themes-str: #83d69b;
+}
