@@ -26,6 +26,18 @@ async def _items(served: Any) -> dict[str, Any]:
     return res.json()
 
 
+async def _message_at(served: Any, todo: dict[str, Any]) -> dict[str, Any] | None:
+    """The message of the to-do's chat its place (``run_id``, ``index``) names,
+    found the way lovia web finds it."""
+    assert todo["run_id"] and isinstance(todo["index"], int)
+    res = await served.client.get(f"/api/sessions/{todo['chat']['id']}")
+    for m in res.json()["entries"]:
+        at = m.get("at")
+        if at and at["run"] == todo["run_id"] and at["first"] <= todo["index"] <= at["last"]:
+            return {"role": m["role"], "content": m["content"]}
+    return None
+
+
 def _tool_results(seen: list[Any]) -> list[str]:
     return [
         str(getattr(e, "content", "") or getattr(e, "output", ""))
@@ -60,7 +72,14 @@ async def test_the_assistant_notes_a_todo_with_where_it_was_said(
     assert todo["by"] == "assistant"
     assert todo["quote"] == said  # no quote given: the message it came from
     assert todo["chat"]["id"] == chat["session_id"] and todo["chat"]["gone"] is False
-    assert todo["run_id"]
+    assert await _message_at(served, todo) == {"role": "user", "content": said}
+
+    # Later in the same chat: the place is in its own run, past the earlier one.
+    script.extend([call("note_todo", {"text": "订会议室"}), text("记下了。")])
+    await _chat(served, "周五的会我来订会议室", chat["session_id"])
+    later = next(t for t in (await _items(served))["open"] if t["text"] == "订会议室")
+    assert later["run_id"] != todo["run_id"]
+    assert await _message_at(served, later) == {"role": "user", "content": "周五的会我来订会议室"}
 
     # Said again in another chat: the same to-do, not a second one.
     script.extend(
@@ -71,7 +90,7 @@ async def test_the_assistant_notes_a_todo_with_where_it_was_said(
     )
     await _chat(served, "记得给王总回个电话")
     assert any("Already on the user's to-do list" in r for r in _tool_results(script.seen))
-    assert [t["id"] for t in (await _items(served))["open"]] == [todo["id"]]
+    assert [t["id"] for t in (await _items(served))["open"]] == [todo["id"], later["id"]]
 
 
 async def test_the_assistant_ticks_one_off_when_told(lovia_web: Any, script: Any) -> None:

@@ -12,11 +12,11 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from lovia.web.extensions import Extension, ExtensionContext
 
-__version__ = "0.1.5"
+__version__ = "0.1.6"
 
-#: The first lovia that tells a plugin it runs in a background task
-#: (``lovia.web.is_task_run``).
-REQUIRES_LOVIA = (0, 9, 448)
+#: The first lovia that opens a chat at a message (``openChat(id, { entry })``,
+#: ``RunContext.run_entries``).
+REQUIRES_LOVIA = (0, 9, 450)
 
 
 def _check_lovia() -> None:
