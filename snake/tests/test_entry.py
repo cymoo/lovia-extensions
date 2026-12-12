@@ -21,10 +21,13 @@ def test_an_older_lovia_is_refused_with_the_version_it_needs(
     with pytest.raises(UserError) as refused:
         lovia_snake.extension(None)  # type: ignore[arg-type]
     assert "0.9.442" in str(refused.value)
-    assert "0.9.443" in (refused.value.hint or "")
+    assert _NEEDED in (refused.value.hint or "")
 
 
-@pytest.mark.parametrize("version", ["0.9.443", "0.9.500", "0.10.0", "1.0.0", "1.0.0rc1"])
+_NEEDED = ".".join(map(str, lovia_snake.REQUIRES_LOVIA))
+
+
+@pytest.mark.parametrize("version", [_NEEDED, "0.9.500", "0.10.0", "1.0.0", "1.0.0rc1"])
 def test_this_lovia_and_newer_pass(monkeypatch: pytest.MonkeyPatch, version: str) -> None:
     monkeypatch.setattr(lovia, "__version__", version)
     lovia_snake._check_lovia()

@@ -65,10 +65,6 @@ lovia.addMessages('zh', {
   'snake.keysTouch': '滑动转向 · 轻点暂停',
 });
 
-document.head.append(
-  h('link', { rel: 'stylesheet', href: new URL('./snake.css', import.meta.url).href }),
-);
-
 // ------------------------------------------------------------------ rules -
 
 function newGame(cols, rows) {

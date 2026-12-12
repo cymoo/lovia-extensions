@@ -197,4 +197,4 @@ def test_an_older_lovia_is_refused_with_the_version(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(lovia, "__version__", "0.9.443")
     with pytest.raises(UserError) as caught:
         lovia_todos.extension(None)  # type: ignore[arg-type]
-    assert "0.9.444" in str(caught.value)
+    assert ".".join(map(str, lovia_todos.REQUIRES_LOVIA)) in str(caught.value)

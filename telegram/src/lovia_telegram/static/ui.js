@@ -7,8 +7,3 @@ export function h(tag, props, ...children) {
   el.append(...children.filter((child) => child !== null && child !== undefined && child !== false));
   return el;
 }
-
-/** Add a stylesheet once, by id. */
-export function style(id, css) {
-  if (!document.getElementById(id)) document.head.append(h('style', { id, textContent: css }));
-}

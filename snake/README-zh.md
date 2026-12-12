@@ -17,7 +17,7 @@
 https://github.com/cymoo/lovia-extensions/tree/main/snake
 ```
 
-或者填 PyPI 名 `lovia-snake`，然后重启 `lovia web`。需要 lovia 0.9.443 或更新的版本。
+或者填 PyPI 名 `lovia-snake`，然后重启 `lovia web`。需要 lovia 0.9.446 或更新的版本。
 
 ## 致谢
 

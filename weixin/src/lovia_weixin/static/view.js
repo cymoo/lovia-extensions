@@ -56,50 +56,6 @@ lovia.addMessages('zh', zh);
 lovia.addMessages('en', en);
 const t = (key, params) => lovia.t(`weixin.${key}`, params);
 
-const css = `
-.wx-card {
-  max-width: 360px;
-  margin: 24px auto;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  border: 1px solid var(--lv-border);
-  border-radius: var(--lv-radius-lg);
-  background: var(--lv-surface);
-  color: var(--lv-ink);
-  font-size: 14px;
-  line-height: 1.6;
-}
-.wx-card h2 { margin: 0; font-size: 17px; font-weight: 600; }
-.wx-card p { margin: 0; }
-.wx-card .lv-btn-primary { width: 100%; }
-.wx-muted { color: var(--lv-muted); font-size: 12.5px; }
-.wx-error { color: var(--lv-danger); font-size: 13px; }
-.wx-warn { color: var(--lv-warn); }
-.wx-center { align-items: center; text-align: center; }
-.wx-qr {
-  width: 160px;
-  height: 160px;
-  padding: 8px;
-  border-radius: var(--lv-radius);
-  /* A QR code scans as dark on light, in either theme. */
-  background: var(--lv-diagram-paper);
-}
-.wx-pin { display: flex; flex-direction: column; gap: 6px; width: 100%; }
-.wx-pin form { display: flex; gap: 8px; }
-.wx-pin .lv-dialog-input { margin: 0; flex: 1; min-width: 0; }
-.wx-pin .lv-btn-primary { width: auto; }
-.wx-status { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-.wx-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lv-ok); }
-.wx-card hr { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid var(--lv-border); }
-.wx-commands { margin: 0; padding: 0; list-style: none; }
-.wx-commands code { font-family: var(--lv-mono); font-size: 13px; margin-right: 8px; }
-.wx-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.wx-footer a { color: var(--lv-accent); font-size: 13px; }
-.wx-footer .lv-btn { margin-left: auto; }
-`;
-
 function h(tag, props, ...children) {
   const el = Object.assign(document.createElement(tag), props);
   el.append(...children.filter(Boolean));
@@ -121,9 +77,6 @@ lovia.registerView('weixin', {
   title: t('title'),
   nav: { icon: 'message-circle' },
   async render(el) {
-    if (!document.getElementById('lovia-weixin-style')) {
-      document.head.append(h('style', { id: 'lovia-weixin-style', textContent: css }));
-    }
     const card = h('div', { className: 'wx-card' });
     el.replaceChildren(card);
     let open = true;

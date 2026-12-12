@@ -9,7 +9,7 @@ against WeChat's servers by the maintainers — see "Not verified" below.**
 
 ## Install
 
-Needs lovia 0.9.445 or newer. In `lovia web`: Settings → Extensions → install
+Needs lovia 0.9.446 or newer. In `lovia web`: Settings → Extensions → install
 
 ```
 lovia-weixin

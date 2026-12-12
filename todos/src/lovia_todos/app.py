@@ -303,6 +303,7 @@ def build(ctx: ExtensionContext) -> Extension:
     return Extension(
         static=Path(__file__).parent / "static",
         scripts=["view.js"],
+        styles=["view.css"],
         router=build_router(store, ctx.api),
         lifespan=lifespan,
         customize=customize,

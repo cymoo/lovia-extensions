@@ -22,7 +22,7 @@ https://github.com/cymoo/lovia-extensions/tree/main/snake
 ```
 
 or the PyPI name `lovia-snake`, then restart `lovia web`. It needs lovia
-0.9.443 or newer.
+0.9.446 or newer.
 
 ## Credits
 
