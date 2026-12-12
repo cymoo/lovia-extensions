@@ -20,7 +20,6 @@ import logging
 import mimetypes
 import re
 import secrets
-import shutil
 import time
 import uuid
 from collections import deque
@@ -584,11 +583,8 @@ class Bridge:
         return {"name": saved["name"], "mime": saved["mime"], "kind": saved["kind"]}
 
     async def _hear(self, item: dict[str, Any]) -> str | None:
-        """A voice message as text, when lovia transcribes and ffmpeg can make
-        the WAV it takes; else ``None``, and the voice goes as a file."""
-        ffmpeg = shutil.which("ffmpeg")
-        if ffmpeg is None:
-            return None
+        """A voice message as text, when lovia transcribes it; else ``None``,
+        and the voice goes as a file."""
         res = await self.api.get("/api/info")
         info = res.json() if res.status_code < 400 else {}
         if not (info.get("features") or {}).get("transcription"):
@@ -597,14 +593,13 @@ class Bridge:
         if isinstance(longest, (int, float)) and item.get("duration", 0) > longest:
             return None
         try:
-            wav = await _to_wav(ffmpeg, await self._download(item))
-        except (BotAPIError, httpx.HTTPError, OSError, asyncio.TimeoutError) as exc:
-            log.warning("could not prepare a voice message: %s", type(exc).__name__)
+            voice = await self._download(item)
+        except (BotAPIError, httpx.HTTPError) as exc:
+            log.warning("could not download a voice message: %s", type(exc).__name__)
             return None
-        if wav is None:
-            return None
+        # Telegram's voice is OGG/Opus, which lovia passes on as it is.
         res = await self.api.post(
-            "/api/transcribe", content=wav, headers={"Content-Type": "audio/wav"}
+            "/api/transcribe", content=voice, headers={"Content-Type": "audio/ogg"}
         )
         if res.status_code >= 400:
             log.warning("transcription failed: %s", _api_error(res)[1])
@@ -1057,20 +1052,3 @@ class Bridge:
                 await bot.send_file(chat_id, "document", name, data, mime, caption)
 
         await chat.outbox.call(send)
-
-
-async def _to_wav(ffmpeg: str, data: bytes) -> bytes | None:
-    """Telegram's OGG/Opus voice as the 16 kHz mono WAV lovia transcribes."""
-    proc = await asyncio.create_subprocess_exec(
-        ffmpeg, "-loglevel", "error", "-i", "pipe:0",
-        "-ac", "1", "-ar", "16000", "-f", "wav", "pipe:1",
-        stdin=asyncio.subprocess.PIPE,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.DEVNULL,
-    )  # fmt: skip
-    try:
-        out, _ = await asyncio.wait_for(proc.communicate(data), 60)
-    finally:
-        if proc.returncode is None:
-            proc.kill()
-    return out if proc.returncode == 0 and out else None

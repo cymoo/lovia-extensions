@@ -493,15 +493,63 @@ async def test_a_document_arrives_under_its_name(
 async def test_voice_without_transcription_is_a_file(
     monkeypatch: pytest.MonkeyPatch, served: Any, fake: FakeBot, script: list[Any], until: Any
 ) -> None:
-    # lovia's default upload list has no audio: the bridge says so.
-    fake.says_voice(b"OggS fake voice")
-    await until(lambda: fake.texts())
-    assert fake.texts() == ["这种文件收不了：voice.ogg"]
-
-    monkeypatch.setenv("LOVIA_UPLOAD_ALLOWED_EXT", "ogg")
     script.append(text("heard a file"))
     fake.says_voice(b"OggS fake voice")
-    await until(lambda: fake.texts()[-1] == "heard a file")
+    await until(lambda: fake.texts() == ["heard a file"])
+    stored = await served.client.get(
+        f"/api/sessions/{await _chat(served)}/attachments/voice.ogg", params={"download": 1}
+    )
+    assert stored.content == b"OggS fake voice"
+
+    # An upload list without audio: the bridge says so.
+    monkeypatch.setenv("LOVIA_UPLOAD_ALLOWED_EXT", "png")
+    fake.says_voice(b"OggS fake voice")
+    await until(lambda: fake.texts()[-1] == "这种文件收不了：voice.ogg")
+
+
+async def _hearing(
+    served: Any, monkeypatch: pytest.MonkeyPatch, engine: Callable[..., Any]
+) -> None:
+    """Voice input on in lovia web, with ``engine`` as its transcriber."""
+    monkeypatch.setattr("lovia.web.config.runtime.openai_transcriber", lambda **kw: engine)
+    res = await served.client.put(
+        "/api/config/voice", json={"base_url": "https://stt.example/v1", "model": "m"}
+    )
+    assert res.status_code == 200, res.text
+    assert (await served.client.get("/api/info")).json()["features"]["transcription"]
+
+
+async def test_voice_is_transcribed_as_the_ogg_it_is(
+    monkeypatch: pytest.MonkeyPatch, served: Any, fake: FakeBot, script: list[Any], until: Any
+) -> None:
+    # No ffmpeg needed: the OGG goes to lovia as it came from Telegram.
+    monkeypatch.setenv("PATH", "")
+    heard: list[Any] = []
+
+    async def engine(request: Any) -> str:
+        heard.append(request)
+        return "remind me at noon"
+
+    await _hearing(served, monkeypatch, engine)
+    script.append(text("will do"))
+    fake.says_voice(b"OggS fake voice")
+    await until(lambda: fake.texts() == ["will do"])
+    assert [(r.audio, r.media_type) for r in heard] == [(b"OggS fake voice", "audio/ogg")]
+    messages = await _messages(served, await _chat(served))
+    assert messages[0]["content"] == "remind me at noon"
+    assert not messages[0].get("attachments")
+
+
+async def test_voice_the_service_refuses_goes_as_a_file(
+    monkeypatch: pytest.MonkeyPatch, served: Any, fake: FakeBot, script: list[Any], until: Any
+) -> None:
+    async def engine(request: Any) -> str:
+        raise RuntimeError("cannot decode")
+
+    await _hearing(served, monkeypatch, engine)
+    script.append(text("got the file"))
+    fake.says_voice(b"OggS fake voice")
+    await until(lambda: fake.texts() == ["got the file"])
     stored = await served.client.get(
         f"/api/sessions/{await _chat(served)}/attachments/voice.ogg", params={"download": 1}
     )

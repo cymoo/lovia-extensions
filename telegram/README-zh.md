@@ -49,11 +49,11 @@
 
 - 只支持私聊，一个机器人只有一个主人。
 - 收文件最大 20 MB，这是 Telegram 给机器人的上限。发文件最大 50 MB，图片最大 10 MB（更大的作为文件发）。
-- 语音转文字需要同时满足两点：lovia web 开了语音输入（`/api/info` 的 `features.transcription`），并且 PATH 里有 `ffmpeg`。缺一项时，语音作为 `voice.ogg` 附上。lovia 默认的上传类型里没有音频，要收语音文件，需在 `LOVIA_UPLOAD_ALLOWED_EXT` 里加上 `ogg`。
+- 只有 lovia web 开了语音输入（`/api/info` 的 `features.transcription`），语音才会转成文字。没开或转写失败时，语音作为 `voice.ogg` 附上。
 - 不支持贴纸、位置、投票等消息。
 - 同一个机器人同时只能有一个程序收消息。另有程序在收时，页面会提示。机器人设过 webhook 的，会被删掉。
 - 为了不超出 Telegram 的频率限制，流式回答大约每秒编辑一次。
-- 需要 lovia 0.9.446 或更新。lovia web 的扩展仍是 beta。
+- 需要 lovia 0.9.447 或更新。lovia web 的扩展仍是 beta。
 
 ## 开发
 
