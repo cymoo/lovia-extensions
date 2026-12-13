@@ -381,7 +381,7 @@ details[open] > summary.todos-group-head svg {
   margin: 16px auto 0;
 }
 .todos-empty-say span {
-  justify-self: end;
+  justify-self: center;
   padding: 6px 12px;
   border: 1px solid var(--lv-user-border);
   border-radius: 14px;
