@@ -16,6 +16,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - run: uvx ruff check .
       - run: uvx ruff format --check .
+      - run: python3 .github/check_catalog.py
 
   # Which extensions to test: the ones the change touches, or every one when
   # a shared file (conftest.py, pyproject.toml, a workflow) changed.
@@ -36,10 +37,12 @@ jobs:
             picked=$all   # a first push, or a base that is gone: test everything
           else
             files=$(git diff --name-only "$BASE" HEAD)
-            if echo "$files" | grep -v '\.md$' | grep -qvE "^($(echo $all | tr ' ' '|'))/"; then
+            # Docs and the catalog are no extension's code.
+            files=$(echo "$files" | grep -vE '\.md$|^catalog\.json$|^\.github/check_catalog\.py$' || true)
+            if [ -n "$files" ] && echo "$files" | grep -qvE "^($(echo $all | tr ' ' '|'))/"; then
               picked=$all
             else
-              picked=$(echo "$files" | grep -v '\.md$' | cut -d/ -f1 | sort -u | grep -Fx "$all" || true)
+              picked=$(echo "$files" | cut -d/ -f1 | sort -u | grep -Fx "$all" || true)
             fi
           fi
           echo "dirs=$(echo $picked | jq -Rc 'split(" ") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
