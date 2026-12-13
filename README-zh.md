@@ -50,7 +50,9 @@ pyproject.toml         整个仓库的 pytest 和 ruff 配置
   `lovia.exceptions.UserError`，在 `hint` 里写明需要的版本。
 - 数据都放在 `ctx.data`。通过 `ctx.api`（lovia 的 HTTP API）和 `window.lovia`
   （页面）使用 lovia，不要碰它的内部。
-- 页面用 lovia 的 `--lv-…` 变量，这样明暗主题都跟得上。
+- 页面用 lovia 的 `--lv-…` 变量，这样明暗主题都跟得上；按钮、输入框和开关用它的
+  [表单控件](https://github.com/cymoo/lovia/blob/main/docs/zh/web-extensions.md#表单控件)
+  （`lv-btn`、`lv-input`、`lv-switch`）。
 - 把它加进 [`catalog.json`](catalog.json)，中英文各一句简介；CI 会拿这个文件和
   目录对照检查。
 

@@ -56,7 +56,9 @@ Copy [`template/`](template/) and follow its README. The rules that matter:
   `lovia.exceptions.UserError` with a `hint` naming the version.
 - Keep everything in `ctx.data`. Reach lovia through `ctx.api` (its HTTP API)
   and `window.lovia` (the page), not its internals.
-- On the page, use lovia's `--lv-…` tokens, so it follows light and dark.
+- On the page, use lovia's `--lv-…` tokens, so it follows light and dark,
+  and its [form controls](https://github.com/cymoo/lovia/blob/main/docs/en/web-extensions.md#form-controls)
+  (`lv-btn`, `lv-input`, `lv-switch`) for buttons, fields and switches.
 - Add it to [`catalog.json`](catalog.json), with one line in English and
   one in Chinese; CI checks the file against the directories.
 

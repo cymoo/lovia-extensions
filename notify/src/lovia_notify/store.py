@@ -31,32 +31,32 @@ class Events(BaseModel):
 
 class Ntfy(BaseModel):
     on: bool = False
-    server: str = Field("https://ntfy.sh", max_length=500)
-    topic: str = Field("", max_length=64)
+    server: str = Field(default="https://ntfy.sh", max_length=500)
+    topic: str = Field(default="", max_length=64)
     #: A secret, as the other two in ``SECRETS``: ``None`` (unset, or left
     #: out of a change from the page) keeps the saved one.
-    token: str | None = Field(None, max_length=500)
+    token: str | None = Field(default=None, max_length=500)
 
 
 class Bark(BaseModel):
     on: bool = False
-    server: str = Field("https://api.day.app", max_length=500)
-    key: str | None = Field(None, max_length=200)
+    server: str = Field(default="https://api.day.app", max_length=500)
+    key: str | None = Field(default=None, max_length=200)
 
 
 class Webhook(BaseModel):
     on: bool = False
-    url: str | None = Field(None, max_length=2000)
+    url: str | None = Field(default=None, max_length=2000)
 
 
 class Settings(BaseModel):
     events: Events = Field(default_factory=Events)
     #: Runs shorter than this send nothing; an approval waits this long.
-    min_seconds: int = Field(30, ge=0, le=86_400)
+    min_seconds: int = Field(default=30, ge=0, le=86_400)
     #: Where the phone opens lovia, for the link back; empty sends none.
-    address: str = Field("", max_length=500)
+    address: str = Field(default="", max_length=500)
     #: The page's language when last saved: the words lovia adds go in it.
-    lang: str = Field("en", max_length=16)
+    lang: str = Field(default="en", max_length=16)
     ntfy: Ntfy = Field(default_factory=Ntfy)
     bark: Bark = Field(default_factory=Bark)
     webhook: Webhook = Field(default_factory=Webhook)

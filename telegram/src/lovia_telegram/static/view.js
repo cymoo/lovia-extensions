@@ -122,13 +122,13 @@ lovia.registerView('telegram', {
 
     const setup = (status) => {
       const input = h('input', {
-        className: 'tg-input',
+        className: 'lv-input tg-input',
         type: 'password',
         placeholder: t('tokenHint'),
         autocomplete: 'off',
         spellcheck: false,
       });
-      const button = h('button', { className: 'tg-btn tg-primary', type: 'submit' }, t('connect'));
+      const button = h('button', { className: 'lv-btn lv-btn-primary', type: 'submit' }, t('connect'));
       const form = h('form', {
         onsubmit: async (event) => {
           event.preventDefault();
@@ -152,7 +152,7 @@ lovia.registerView('telegram', {
 
     const pairing = (status) => {
       const copy = h('button', {
-        className: 'tg-btn tg-ghost',
+        className: 'lv-btn lv-btn-ghost lv-btn-sm',
         type: 'button',
         onclick: async () => {
           try {
@@ -175,7 +175,7 @@ lovia.registerView('telegram', {
             rel: 'noopener',
           }, `t.me/${bot}`),
           h('button', {
-            className: 'tg-btn tg-ghost',
+            className: 'lv-btn lv-btn-ghost lv-btn-sm',
             type: 'button',
             onclick: () => post('disconnect'),
           }, t('cancel'))),
@@ -202,7 +202,7 @@ lovia.registerView('telegram', {
           },
         }, t('open')),
         h('button', {
-          className: 'tg-btn tg-danger',
+          className: 'lv-btn lv-btn-danger lv-btn-sm',
           type: 'button',
           onclick: () => {
             if (confirm(t('disconnectAsk'))) post('disconnect');
