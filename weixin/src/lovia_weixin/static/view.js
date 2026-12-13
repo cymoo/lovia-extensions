@@ -22,6 +22,11 @@ const zh = {
   'weixin.new': '开新对话',
   'weixin.stop': '停止回答',
   'weixin.files': '发图片、文件，助手都收得到。',
+  'weixin.folder': '对话目录',
+  'weixin.folderOwn': '默认（{name}）',
+  'weixin.folderGeneral': '无项目',
+  'weixin.folderHint': '从下一个对话起生效：发 /new 就换过去。',
+  'weixin.folderSaved': '已保存，下一个对话起生效',
   'weixin.open': '在 lovia 里打开对话',
   'weixin.disconnect': '断开',
   'weixin.disconnectAsk': '断开微信？之后要重新扫码才能连接。',
@@ -47,6 +52,11 @@ const en = {
   'weixin.new': 'start a new chat',
   'weixin.stop': 'stop the answer',
   'weixin.files': 'Images and files reach the assistant too.',
+  'weixin.folder': 'Folder',
+  'weixin.folderOwn': 'Default ({name})',
+  'weixin.folderGeneral': 'No project',
+  'weixin.folderHint': 'From the next chat on: send /new to move there.',
+  'weixin.folderSaved': 'Saved: from the next chat on',
   'weixin.open': 'Open the chat in lovia',
   'weixin.disconnect': 'Disconnect',
   'weixin.disconnectAsk': 'Disconnect WeChat? Connecting again takes a new scan.',
@@ -130,6 +140,51 @@ lovia.registerView('weixin', {
       }
     };
 
+    // Where new chats work: { folder, folders }, fetched once, then kept.
+    let place = null;
+    const loadPlace = async () => {
+      try {
+        const res = await lovia.fetch(`${api}/folder`);
+        if (res.ok) place = await res.json();
+      } catch {
+        // No row, then.
+      }
+    };
+
+    const folderRow = () => {
+      if (!place?.folders?.length) return null;
+      const label = { default: (f) => t('folderOwn', { name: f.name }), general: () => t('folderGeneral') };
+      const option = (f) =>
+        h('option', { value: f.kind === 'default' ? '' : f.root, title: f.root }, (label[f.kind] || ((x) => x.name))(f));
+      const listed = place.folders.some((f) => f.root === place.folder);
+      const select = h('select', {
+        className: 'lv-input',
+        onchange: async () => {
+          try {
+            const res = await lovia.fetch(`${api}/folder`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ root: select.value || null }),
+            });
+            if (!res.ok) throw new Error(String(res.status));
+            place = await res.json();
+            lovia.toast(t('folderSaved'));
+          } catch {
+            select.value = place.folder || '';
+            lovia.toast(t('failed'), { type: 'error' });
+          }
+        },
+      },
+      ...place.folders.map(option),
+      // Set, then taken off the page's list: still where chats go.
+      place.folder && !listed ? option({ root: place.folder, name: place.folder }) : null);
+      select.value = place.folder || '';
+      return h('label', { className: 'wx-folder' },
+        h('span', {}, t('folder')),
+        select,
+        h('span', { className: 'wx-muted' }, t('folderHint')));
+    };
+
     const disconnected = (status) => [
       h('h2', {}, t('title')),
       h('p', {}, t('intro')),
@@ -183,6 +238,7 @@ lovia.registerView('weixin', {
         h('li', {}, h('code', {}, '/new'), t('new')),
         h('li', {}, h('code', {}, '/stop'), t('stop'))),
       h('p', {}, t('files')),
+      folderRow(),
       h('div', { className: 'wx-footer' },
         status.session_id && h('a', {
           href: `?session=${encodeURIComponent(status.session_id)}`,
@@ -200,6 +256,7 @@ lovia.registerView('weixin', {
         }, t('disconnect'))),
     ];
 
+    await loadPlace();
     await refresh();
     const off = lovia.on('lifecycle', ({ event }) => {
       if (event === 'open' || event === 'run_started' || event === 'run_finished') refresh();

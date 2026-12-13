@@ -23,6 +23,11 @@ const zh = {
   'telegram.new': '开新对话',
   'telegram.stop': '停止回答',
   'telegram.files': '发图片、文件、语音，助手都收得到。',
+  'telegram.folder': '对话目录',
+  'telegram.folderOwn': '默认（{name}）',
+  'telegram.folderGeneral': '无项目',
+  'telegram.folderHint': '从下一个对话起生效：发 /new 就换过去。',
+  'telegram.folderSaved': '已保存，下一个对话起生效',
   'telegram.open': '在 lovia 里打开对话',
   'telegram.disconnect': '断开',
   'telegram.disconnectAsk': '断开 Telegram？之后要重新粘贴 token、重新配对。',
@@ -46,6 +51,11 @@ const en = {
   'telegram.new': 'start a new chat',
   'telegram.stop': 'stop the answer',
   'telegram.files': 'Images, files and voice reach the assistant too.',
+  'telegram.folder': 'Folder',
+  'telegram.folderOwn': 'Default ({name})',
+  'telegram.folderGeneral': 'No project',
+  'telegram.folderHint': 'From the next chat on: send /new to move there.',
+  'telegram.folderSaved': 'Saved: from the next chat on',
   'telegram.open': 'Open the chat in lovia',
   'telegram.disconnect': 'Disconnect',
   'telegram.disconnectAsk': 'Disconnect Telegram? Connecting again takes the token and a new pairing.',
@@ -120,6 +130,51 @@ lovia.registerView('telegram', {
       }
     };
 
+    // Where new chats work: { folder, folders }, fetched once, then kept.
+    let place = null;
+    const loadPlace = async () => {
+      try {
+        const res = await lovia.fetch(`${api}/folder`);
+        if (res.ok) place = await res.json();
+      } catch {
+        // No row, then.
+      }
+    };
+
+    const folderRow = () => {
+      if (!place?.folders?.length) return null;
+      const label = { default: (f) => t('folderOwn', { name: f.name }), general: () => t('folderGeneral') };
+      const option = (f) =>
+        h('option', { value: f.kind === 'default' ? '' : f.root, title: f.root }, (label[f.kind] || ((x) => x.name))(f));
+      const listed = place.folders.some((f) => f.root === place.folder);
+      const select = h('select', {
+        className: 'lv-input',
+        onchange: async () => {
+          try {
+            const res = await lovia.fetch(`${api}/folder`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ root: select.value || null }),
+            });
+            if (!res.ok) throw new Error(String(res.status));
+            place = await res.json();
+            lovia.toast(t('folderSaved'));
+          } catch {
+            select.value = place.folder || '';
+            lovia.toast(t('failed'), { type: 'error' });
+          }
+        },
+      },
+      ...place.folders.map(option),
+      // Set, then taken off the page's list: still where chats go.
+      place.folder && !listed ? option({ root: place.folder, name: place.folder }) : null);
+      select.value = place.folder || '';
+      return h('label', { className: 'tg-folder' },
+        h('span', {}, t('folder')),
+        select,
+        h('span', { className: 'tg-muted' }, t('folderHint')));
+    };
+
     const setup = (status) => {
       const input = h('input', {
         className: 'lv-input tg-input',
@@ -192,6 +247,7 @@ lovia.registerView('telegram', {
         h('li', {}, h('code', {}, '/new'), t('new')),
         h('li', {}, h('code', {}, '/stop'), t('stop'))),
       h('p', {}, t('files')),
+      folderRow(),
       h('div', { className: 'tg-footer' },
         status.session_id && h('a', {
           className: 'tg-link',
@@ -210,6 +266,7 @@ lovia.registerView('telegram', {
         }, t('disconnect'))),
     ];
 
+    await loadPlace();
     await refresh();
     const off = lovia.on('lifecycle', ({ event }) => {
       if (event === 'open' || event === 'run_started' || event === 'run_finished') refresh();

@@ -3,12 +3,13 @@ that keeps the connection, and, in a chat that comes from WeChat, a note
 saying so and a tool that sends a file back. All share one
 :class:`~lovia_weixin.bridge.WeChat`."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from lovia import Agent, RunContext, ToolError, tool
+from lovia.exceptions import UserError
 from lovia.plugins import PluginInstance
 from lovia.web.extensions import Extension, ExtensionContext
 from lovia.workspace import path_permission
@@ -30,6 +31,11 @@ than pasting what is in it."""
 
 class Pin(BaseModel):
     code: str = Field(min_length=1, max_length=32)
+
+
+class Place(BaseModel):
+    #: A folder's root, as GET /folder lists it; null: the server's own.
+    root: str | None = Field(default=None, max_length=4096)
 
 
 def build(ctx: ExtensionContext) -> Extension:
@@ -59,6 +65,22 @@ def build(ctx: ExtensionContext) -> Extension:
     async def logout() -> dict[str, Any]:
         await wechat.logout()
         return wechat.status()
+
+    async def place() -> dict[str, Any]:
+        folders = await wechat.bridge.folders()
+        return {"folder": wechat.bridge.folder, "folders": [asdict(f) for f in folders]}
+
+    @router.get("/folder")
+    async def folder() -> dict[str, Any]:
+        return await place()
+
+    @router.post("/folder")
+    async def set_folder(body: Place) -> dict[str, Any]:
+        try:
+            await wechat.bridge.set_folder(body.root)
+        except UserError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return await place()
 
     @tool(
         description=(
