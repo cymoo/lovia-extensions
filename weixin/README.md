@@ -8,7 +8,7 @@ no public address, no third-party relay. **Status: beta.**
 
 ## Install
 
-Needs lovia 0.9.468 or newer. In `lovia web`: Settings → Extensions → install
+Needs lovia 0.9.474 or newer. In `lovia web`: Settings → Extensions → install
 
 ```
 lovia-weixin
@@ -33,9 +33,12 @@ The assistant's answer comes back as plain text.
 
 | Send | Does |
 | --- | --- |
-| `/new` | Starts a new chat, in the same permission mode and folder as the last one |
+| `/new` | Starts a new chat, in the same permission mode as the last one |
 | `/stop` | Stops the answer |
 | `/help` | Lists these |
+
+New chats work in the folder picked under **Folder** on the page (lovia's
+default until you pick one); a chat keeps the folder it started in.
 
 - When the assistant needs your approval it says what for: reply `1` to
   allow, `2` to refuse. Anything else is an ordinary message.

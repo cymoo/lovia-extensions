@@ -54,6 +54,10 @@ async def test_the_page_connects_and_disconnects(
     scheme: str,
 ) -> None:
     served = await lovia_web("weixin", "lovia_weixin:extension")
+    (served.workspace.parent / "notes").mkdir()
+    await served.client.post(
+        "/api/workspaces", json={"path": str(served.workspace.parent / "notes")}
+    )
     page = await _open(browser, served.url, scheme)
     card = page.locator(".wx-card")
 
@@ -98,6 +102,15 @@ async def test_the_page_connects_and_disconnects(
     assert "在微信里发：" in await card.inner_text()
     assert "/new" in await card.inner_text() and "/stop" in await card.inner_text()
     assert "发图片、文件，助手都收得到。" in await card.inner_text()
+    # Where new chats work: lovia's own folder, until another is picked.
+    folder = card.locator(".wx-folder select")
+    assert await folder.input_value() == ""
+    options = await folder.locator("option").all_inner_texts()
+    assert options == ["默认（workspace）", "无项目", "notes"]
+    await folder.select_option(label="notes")
+    await page.get_by_text("已保存，下一个对话起生效").wait_for()
+    got = (await served.client.get("/ext/weixin/folder")).json()
+    assert got["folder"] == next(f["root"] for f in got["folders"] if f["name"] == "notes")
 
     script.append(text("pong"))
     fake.says_text("ping")

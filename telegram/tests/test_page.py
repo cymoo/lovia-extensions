@@ -56,6 +56,10 @@ async def test_the_page_sets_up_pairs_and_disconnects(
     lovia_web: Any, fake: FakeBot, script: list[Any], until: Any, browser: Any, scheme: str
 ) -> None:
     served = await lovia_web()
+    (served.workspace.parent / "notes").mkdir()
+    await served.client.post(
+        "/api/workspaces", json={"path": str(served.workspace.parent / "notes")}
+    )
     page = await _open(browser, served.url, scheme)
     card = page.locator(".tg-card")
 
@@ -113,6 +117,15 @@ async def test_the_page_sets_up_pairs_and_disconnects(
     assert "/new" in said and "开新对话" in said and "/stop" in said and "停止回答" in said
     assert "发图片、文件、语音，助手都收得到。" in said
     assert await card.get_by_text("在 lovia 里打开对话").count() == 0
+    # Where new chats work: lovia's own folder, until another is picked.
+    folder = card.locator(".tg-folder select")
+    assert await folder.input_value() == ""
+    options = await folder.locator("option").all_inner_texts()
+    assert options == ["默认（workspace）", "无项目", "notes"]
+    await folder.select_option(label="notes")
+    await page.get_by_text("已保存，下一个对话起生效").wait_for()
+    got = (await served.client.get("/ext/telegram/folder")).json()
+    assert got["folder"] == next(f["root"] for f in got["folders"] if f["name"] == "notes")
 
     script.append(text("pong"))
     fake.says("ping", sender=STRANGER + 1)

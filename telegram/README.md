@@ -39,7 +39,7 @@ change applies at once, with no restart.
 | Send | What happens |
 | --- | --- |
 | Any text | It goes to the assistant. If an answer is still running, the text steers it. |
-| `/new` | Starts a new chat in lovia, in the same permission mode and folder as the last one. |
+| `/new` | Starts a new chat in lovia, in the same permission mode as the last one. |
 | `/stop` | Stops the current answer. |
 | `/help` | Lists the commands. |
 | A photo, file or album | Sent with its caption as one message, with the files attached. |
@@ -50,7 +50,9 @@ just reply. Your next message is the answer.
 
 Each Telegram chat is one lovia chat, and the **Open the chat in lovia** link
 on the page goes to it. The first chat runs in the server's default permission
-mode; change it on the page, and `/new` keeps it.
+mode; change it on the page, and `/new` keeps it. New chats work in the folder
+picked under **Folder** on the extension's page (lovia's default until you pick
+one); a chat keeps the folder it started in.
 
 ## Privacy
 
@@ -75,7 +77,7 @@ mode; change it on the page, and `/new` keeps it.
   the page says so. If the bot has a webhook, it is removed.
 - Answers stream by editing about once a second, to stay within Telegram's
   rate limits.
-- Needs lovia 0.9.468 or newer. Extensions are in beta in lovia web.
+- Needs lovia 0.9.474 or newer. Extensions are in beta in lovia web.
 
 ## Development
 

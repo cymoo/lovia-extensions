@@ -12,11 +12,11 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from lovia.web.extensions import Extension, ExtensionContext
 
-__version__ = "0.2.2"
+__version__ = "0.2.3"
 
-#: The first lovia whose page's form controls (``lv-btn``, ``lv-input``) are
-#: public, on top of the ``lovia.web.bridge`` this one is written against.
-REQUIRES_LOVIA = (0, 9, 468)
+#: The first lovia whose ``lovia.web.bridge`` picks a folder for new chats,
+#: on top of the page's public form controls (``lv-btn``, ``lv-input``).
+REQUIRES_LOVIA = (0, 9, 474)
 
 
 def _check_lovia() -> None:

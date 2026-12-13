@@ -37,6 +37,9 @@
 .wx-card hr { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid var(--lv-border); }
 .wx-commands { margin: 0; padding: 0; list-style: none; }
 .wx-commands code { font-family: var(--lv-mono); font-size: 13px; margin-right: 8px; }
+.wx-folder { display: flex; flex-direction: column; gap: 6px; }
+.wx-folder > span:first-child { font-weight: 600; }
+.wx-folder .lv-input { margin: 0; }
 .wx-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .wx-footer a { color: var(--lv-accent); font-size: 13px; }
 .wx-footer .lv-btn { margin-left: auto; }
