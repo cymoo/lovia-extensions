@@ -1,0 +1,68 @@
+{
+  "extensions": [
+    {
+      "id": "todos",
+      "source": "https://github.com/cymoo/lovia-extensions/tree/main/todos",
+      "description": {
+        "en": "To-dos: what you said you would do, from every chat, on one page",
+        "zh": "待办：你在各个对话里说要做的事，集中在一页"
+      }
+    },
+    {
+      "id": "bookmarks",
+      "source": "https://github.com/cymoo/lovia-extensions/tree/main/bookmarks",
+      "description": {
+        "en": "Bookmarks: save a message, come back to it from one page",
+        "zh": "书签：收藏一条消息，从一个页面回到它"
+      }
+    },
+    {
+      "id": "usage",
+      "source": "https://github.com/cymoo/lovia-extensions/tree/main/usage",
+      "description": {
+        "en": "Usage: tokens and costs by day, by model and by chat",
+        "zh": "用量：按天、模型和对话统计 token 与费用"
+      }
+    },
+    {
+      "id": "notify",
+      "source": "https://github.com/cymoo/lovia-extensions/tree/main/notify",
+      "description": {
+        "en": "Notifications on your phone: a reply is ready, a run failed, the assistant waits",
+        "zh": "手机通知：回答好了、运行失败、助手在等你"
+      }
+    },
+    {
+      "id": "themes",
+      "source": "https://github.com/cymoo/lovia-extensions/tree/main/themes",
+      "description": {
+        "en": "Colour themes: whole palettes in light and dark",
+        "zh": "配色：整套的浅色与深色主题"
+      }
+    },
+    {
+      "id": "weixin",
+      "source": "https://github.com/cymoo/lovia-extensions/tree/main/weixin",
+      "description": {
+        "en": "WeChat: talk to the assistant from a WeChat chat",
+        "zh": "微信：在微信里和助手对话"
+      }
+    },
+    {
+      "id": "telegram",
+      "source": "https://github.com/cymoo/lovia-extensions/tree/main/telegram",
+      "description": {
+        "en": "Telegram: talk to the assistant from a Telegram chat",
+        "zh": "Telegram：在 Telegram 里和助手对话"
+      }
+    },
+    {
+      "id": "snake",
+      "source": "https://github.com/cymoo/lovia-extensions/tree/main/snake",
+      "description": {
+        "en": "Snake: a game to play while the assistant works",
+        "zh": "贪吃蛇：等助手干活时玩一局"
+      }
+    }
+  ]
+}

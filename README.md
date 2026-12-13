@@ -22,10 +22,15 @@ only ones you trust.
 | [usage](usage/) | How many tokens the assistant used: by day, model and chat, with costs from prices you enter | `lovia-usage` | Beta |
 | [notify](notify/) | A phone notification when a reply is ready, a run failed or the assistant waits for you, through ntfy, Bark or a webhook | `lovia-notify` | Beta |
 
-**To install one:** in `lovia web`, open Settings → Extensions, enter the
-name from the Install column, and restart `lovia web`. Before an extension's
-first release on PyPI, enter its directory here instead, e.g.
+**To install one:** in `lovia web` (0.9.464 or later), open Settings →
+Extensions: the ones not installed yet are listed under **Official
+extensions**, each with **Install**. Restart `lovia web` afterwards. On an
+older lovia, enter the extension's directory here instead, e.g.
 `https://github.com/cymoo/lovia-extensions/tree/main/weixin`.
+
+That list is [`catalog.json`](catalog.json), which lovia reads from this
+repository's `main`: an extension appears there once it is in the file, with
+no new lovia release.
 
 ## Layout
 
@@ -35,6 +40,7 @@ first release on PyPI, enter its directory here instead, e.g.
   src/lovia_<id>/      the package (and its static/ page scripts)
   tests/
 template/              a minimal extension to copy
+catalog.json           what Settings → Extensions offers: id, source, en/zh words
 conftest.py            shared test fixtures: a real `lovia web` with a scripted model
 pyproject.toml         pytest and ruff settings for the whole repository
 ```
@@ -51,6 +57,8 @@ Copy [`template/`](template/) and follow its README. The rules that matter:
 - Keep everything in `ctx.data`. Reach lovia through `ctx.api` (its HTTP API)
   and `window.lovia` (the page), not its internals.
 - On the page, use lovia's `--lv-…` tokens, so it follows light and dark.
+- Add it to [`catalog.json`](catalog.json), with one line in English and
+  one in Chinese; CI checks the file against the directories.
 
 lovia's side is documented in
 [Extending the page](https://github.com/cymoo/lovia/blob/main/docs/en/web-extensions.md).

@@ -20,9 +20,12 @@
 | [usage](usage/README-zh.md) | 助手用了多少 token：按天、按模型、按对话，按你填的价格算费用 | `lovia-usage` | Beta |
 | [notify](notify/README-zh.md) | 回答好了、运行出错、助手在等你时推送到手机，经 ntfy、Bark 或 Webhook | `lovia-notify` | Beta |
 
-**安装：** 在 `lovia web` 里打开 设置 → 扩展，填「安装」一栏的名字，然后重启
-`lovia web`。扩展首次发布到 PyPI 之前，改填它在本仓库的目录，例如
-`https://github.com/cymoo/lovia-extensions/tree/main/weixin`。
+**安装：** 在 `lovia web`（0.9.464 及以后）里打开 设置 → 扩展，还没装的都列在
+**官方扩展**下面，点**安装**，然后重启 `lovia web`。更早的 lovia 改填扩展在本仓库的
+目录，例如 `https://github.com/cymoo/lovia-extensions/tree/main/weixin`。
+
+这个列表就是 [`catalog.json`](catalog.json)，lovia 从本仓库的 `main` 读取：扩展写进
+这个文件就会出现在列表里，lovia 不用为此发版。
 
 ## 结构
 
@@ -32,6 +35,7 @@
   src/lovia_<id>/      包本身（以及 static/ 里的页面脚本）
   tests/
 template/              可以直接复制的最小扩展
+catalog.json           设置 → 扩展里列出的官方扩展：id、来源、中英文简介
 conftest.py            共用的测试 fixture：一个真的 `lovia web` 加脚本化的模型
 pyproject.toml         整个仓库的 pytest 和 ruff 配置
 ```
@@ -47,6 +51,8 @@ pyproject.toml         整个仓库的 pytest 和 ruff 配置
 - 数据都放在 `ctx.data`。通过 `ctx.api`（lovia 的 HTTP API）和 `window.lovia`
   （页面）使用 lovia，不要碰它的内部。
 - 页面用 lovia 的 `--lv-…` 变量，这样明暗主题都跟得上。
+- 把它加进 [`catalog.json`](catalog.json)，中英文各一句简介；CI 会拿这个文件和
+  目录对照检查。
 
 lovia 一侧的文档见
 [扩展页面](https://github.com/cymoo/lovia/blob/main/docs/zh/web-extensions.md)。
