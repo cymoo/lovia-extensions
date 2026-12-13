@@ -12,12 +12,11 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from lovia.web.extensions import Extension, ExtensionContext
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
-#: The first lovia whose message actions say where the message is
-#: (``msg.entry``), after reading chats by id (``GET /api/sessions?ids=``) and
-#: sending ``session_rewound``.
-REQUIRES_LOVIA = (0, 9, 454)
+#: The first lovia with ``ctx.events()``, after message actions that say
+#: where the message is (``msg.entry``).
+REQUIRES_LOVIA = (0, 9, 462)
 
 
 def _check_lovia() -> None:

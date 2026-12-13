@@ -49,7 +49,8 @@ async def test_the_page(lovia_web: Any, push: Any, browser: Any, scheme: str) ->
 
     # 1. Fresh: every event on, no channel yet.
     await expect(view.get_by_role("heading", name="通知", exact=True)).to_be_visible()
-    await expect(page.get_by_role("link", name="通知")).to_be_visible()
+    # Settings → Extensions opens it: no sidebar link.
+    await expect(page.get_by_role("link", name="通知")).to_have_count(0)
     switches = view.get_by_role("switch")
     assert [await s.get_attribute("aria-checked") for s in await switches.all()] == [
         "true",
@@ -128,7 +129,6 @@ async def test_english(lovia_web: Any, push: Any, browser: Any) -> None:
     page = await context.new_page()
     await page.goto(f"{served.url}/?view=notify", wait_until="domcontentloaded")
     view = page.locator('[data-part="view"]')
-    await expect(page.get_by_role("link", name="Notifications")).to_be_visible()
     await expect(view.get_by_text("The assistant waits for you")).to_be_visible()
     await expect(_card(view, "bark")).to_contain_text("iPhone: the Bark app")
     await context.close()

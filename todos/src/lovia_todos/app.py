@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import json
 import logging
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
@@ -261,36 +260,23 @@ def build_router(store: Store, api: Any) -> APIRouter:
 
 def on_event(store: Store, event: str, data: dict[str, Any]) -> None:
     """Keep what the page shows of a chat current."""
-    if event in ("session_retitled", "session_created") and data.get("session_id"):
+    if event == "connected":
+        # The events replay nothing: read each title again, once.
+        store.doubt_chats()
+    elif event in ("session_retitled", "session_created") and data.get("session_id"):
         store.retitle(data["session_id"], data.get("title"))
     elif event == "session_deleted":
         store.chats_gone(None if data.get("all") else list(data.get("session_ids") or []))
 
 
-async def follow_events(store: Store, api: Any, retry: float = 2.0) -> None:
-    """Read ``/api/events`` for as long as the server runs, reconnecting."""
-    while True:
+async def follow_events(store: Store, events: AsyncIterator[tuple[str, dict[str, Any]]]) -> None:
+    """Hand each of ``ctx.events()`` to :func:`on_event`, for as long as the
+    server runs."""
+    async for event, data in events:
         try:
-            async with api.stream("GET", "/api/events") as res:
-                res.raise_for_status()
-                # The stream replays nothing: read each title again, once.
-                store.doubt_chats()
-                event = ""
-                async for line in res.aiter_lines():
-                    if line.startswith("event:"):
-                        event = line[6:].strip()
-                    elif line.startswith("data:") and event:
-                        with contextlib.suppress(ValueError):
-                            data = json.loads(line[5:])
-                            if isinstance(data, dict):
-                                on_event(store, event, data)
-                    elif not line:
-                        event = ""
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:  # the stream dropped: come back to it
-            log.debug("event stream: %s", exc)
-        await asyncio.sleep(retry)
+            on_event(store, event, data)
+        except Exception:  # one event's trouble must not end the listening
+            log.exception("event %s", event)
 
 
 # ---------------------------------------------------------------- assembly -
@@ -305,7 +291,7 @@ def build(ctx: ExtensionContext) -> Extension:
 
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        task = asyncio.create_task(follow_events(store, ctx.api))
+        task = asyncio.create_task(follow_events(store, ctx.events()))
         try:
             yield
         finally:

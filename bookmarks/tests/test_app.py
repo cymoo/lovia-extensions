@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from lovia.testing import text
@@ -40,7 +41,7 @@ async def _bookmark(served: Any, session: str, question: str, role: str) -> Any:
     return await served.client.post("/ext/bookmarks/items", json=body)
 
 
-async def test_bookmark_list_and_gone(lovia_web: Any, script: list[Any]) -> None:
+async def test_bookmark_list_and_gone(lovia_web: Any, script: list[Any], following: Any) -> None:
     served = await lovia_web("bookmarks", ENTRY)
     session = await _chat(
         served, script, ("first question", "first **answer**"), ("second question", "second")
@@ -68,18 +69,27 @@ async def test_bookmark_list_and_gone(lovia_web: Any, script: list[Any]) -> None
     assert {b["title"] for b in listed} == {"Plans"}
     assert all(b["gone"] is None for b in listed)
 
-    # Rewound: the second turn's two are gone; the first stays.
+    # Rewound, no page open: the second turn's two are gone; the first stays.
+    await following(served, session)
     res = await served.client.post(f"/api/sessions/{session}/rewind", json={"ref": asked["ref"]})
     assert res.status_code == 200, res.text
-    res = await served.client.post(f"/ext/bookmarks/rewound/{session}")
-    assert res.status_code == 204
-    listed = (await served.client.get("/ext/bookmarks/listing")).json()
+    for _ in range(200):  # the extension hears of it through lovia's events
+        listed = (await served.client.get("/ext/bookmarks/listing")).json()
+        if [b["gone"] for b in listed] == [None, "message", "message"]:
+            break
+        await asyncio.sleep(0.05)
     assert [b["gone"] for b in listed] == [None, "message", "message"]
 
-    # Deleted: every one of the chat's, still with its title.
+    # Deleted: every one of the chat's, still with its title, the last one
+    # even if no page listed it.
+    await served.client.patch(f"/api/sessions/{session}", json={"title": "Plans B"})
     assert (await served.client.delete(f"/api/sessions/{session}")).status_code == 200
-    listed = (await served.client.get("/ext/bookmarks/listing")).json()
-    assert [(b["gone"], b["title"]) for b in listed] == [("chat", "Plans")] * 3
+    for _ in range(200):
+        listed = (await served.client.get("/ext/bookmarks/listing")).json()
+        if [(b["gone"], b["title"]) for b in listed] == [("chat", "Plans B")] * 3:
+            break
+        await asyncio.sleep(0.05)
+    assert [(b["gone"], b["title"]) for b in listed] == [("chat", "Plans B")] * 3
 
 
 async def test_note_remove_restore(lovia_web: Any, script: list[Any]) -> None:

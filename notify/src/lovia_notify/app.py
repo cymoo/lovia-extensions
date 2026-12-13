@@ -43,7 +43,7 @@ def build(ctx: ExtensionContext) -> Extension:
     async def notify(notice: Notice) -> None:
         last.update(await deliver(http["client"], store.settings, notice))
 
-    watcher = Watcher(ctx.api, store, notify)
+    watcher = Watcher(ctx, store, notify)
 
     def shown() -> dict[str, Any]:
         return {
