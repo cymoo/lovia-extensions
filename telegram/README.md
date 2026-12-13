@@ -75,7 +75,7 @@ mode; change it on the page, and `/new` keeps it.
   the page says so. If the bot has a webhook, it is removed.
 - Answers stream by editing about once a second, to stay within Telegram's
   rate limits.
-- Needs lovia 0.9.461 or newer. Extensions are in beta in lovia web.
+- Needs lovia 0.9.468 or newer. Extensions are in beta in lovia web.
 
 ## Development
 

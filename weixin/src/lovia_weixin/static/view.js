@@ -144,7 +144,7 @@ lovia.registerView('weixin', {
 
     const scan = (status) => {
       const input = h('input', {
-        className: 'lv-dialog-input',
+        className: 'lv-input',
         placeholder: t('pinHint'),
         inputMode: 'numeric',
         autocomplete: 'one-time-code',

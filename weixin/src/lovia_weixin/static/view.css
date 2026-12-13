@@ -30,7 +30,7 @@
 }
 .wx-pin { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .wx-pin form { display: flex; gap: 8px; }
-.wx-pin .lv-dialog-input { margin: 0; flex: 1; min-width: 0; }
+.wx-pin .lv-input { margin: 0; flex: 1; min-width: 0; }
 .wx-pin .lv-btn-primary { width: auto; }
 .wx-status { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .wx-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lv-ok); }

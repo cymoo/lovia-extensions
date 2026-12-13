@@ -8,7 +8,7 @@ no public address, no third-party relay. **Status: beta.**
 
 ## Install
 
-Needs lovia 0.9.461 or newer. In `lovia web`: Settings → Extensions → install
+Needs lovia 0.9.468 or newer. In `lovia web`: Settings → Extensions → install
 
 ```
 lovia-weixin

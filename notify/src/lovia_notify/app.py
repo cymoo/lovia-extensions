@@ -37,7 +37,7 @@ def build(ctx: ExtensionContext) -> Extension:
     store = Store(ctx.data)
     #: How the last notice to each channel went, since the start or the
     #: last save (a test's outcome is the page's to show, not kept).
-    last: dict[str, Outcome] = {}
+    last: dict[Channel, Outcome] = {}
     http: dict[str, httpx.AsyncClient] = {}
 
     async def notify(notice: Notice) -> None:

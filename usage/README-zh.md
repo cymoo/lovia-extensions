@@ -11,7 +11,7 @@
 https://github.com/cymoo/lovia-extensions/tree/main/usage
 ```
 
-然后重启 `lovia web`。需要 lovia 0.9.455 或更新。
+然后重启 `lovia web`。需要 lovia 0.9.468 或更新。
 
 ## 这一页
 
@@ -56,7 +56,7 @@ token 填上每个模型的价格：输入、输出，以及可选的缓存读�
 ## 开发
 
 ```bash
-pip install -e usage pytest pytest-asyncio playwright   # 配合 lovia[web] 0.9.455+
+pip install -e usage pytest pytest-asyncio playwright   # 配合 lovia[web] 0.9.468+
 pytest usage                                             # USAGE_SHOTS=<dir> 保留截图
 ```
 

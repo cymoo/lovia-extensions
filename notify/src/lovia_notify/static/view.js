@@ -138,11 +138,11 @@ function Switch({ on, onChange }) {
   return html`<button
     type="button"
     role="switch"
-    class="notify-switch"
+    class="lv-switch"
     aria-checked=${on ? 'true' : 'false'}
     onClick=${() => onChange(!on)}
   >
-    <span class="notify-knob" />
+    <span class="lv-switch-knob" />
   </button>`;
 }
 

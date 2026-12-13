@@ -12,7 +12,7 @@ In lovia web, **Settings → Extensions**, install from
 https://github.com/cymoo/lovia-extensions/tree/main/usage
 ```
 
-then restart `lovia web`. It needs lovia 0.9.455 or newer.
+then restart `lovia web`. It needs lovia 0.9.468 or newer.
 
 ## The page
 
@@ -67,7 +67,7 @@ loads; nothing is sent anywhere.
 ## Development
 
 ```bash
-pip install -e usage pytest pytest-asyncio playwright   # beside lovia[web] 0.9.455+
+pip install -e usage pytest pytest-asyncio playwright   # beside lovia[web] 0.9.468+
 pytest usage                                             # USAGE_SHOTS=<dir> keeps screenshots
 ```
 

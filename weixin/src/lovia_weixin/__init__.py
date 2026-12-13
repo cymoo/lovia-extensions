@@ -12,11 +12,12 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from lovia.web.extensions import Extension, ExtensionContext
 
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 
 #: The first lovia whose extensions this one is written against: it has
-#: ``lovia.web.bridge``, and Settings → Extensions opens the page.
-REQUIRES_LOVIA = (0, 9, 461)
+#: ``lovia.web.bridge``, Settings → Extensions opens the page, and the page's
+#: form controls (``lv-input``) are public.
+REQUIRES_LOVIA = (0, 9, 468)
 
 
 def _check_lovia() -> None:

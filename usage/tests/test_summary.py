@@ -51,12 +51,6 @@ class FakeLovia:
             ids = q["ids"].split(",")
             assert len(ids) <= app.IDS
             return httpx.Response(200, json=[self.chats[i] for i in ids if i in self.chats])
-        if req.url.path == "/api/config":
-            models = [
-                {"id": "fast", "model": "openai:gpt-mini", "display_name": "Mini"},
-                {"id": "big", "model": "anthropic:claude-x", "display_name": "Claude X"},
-            ]
-            return httpx.Response(200, json={"models": models})
         return httpx.Response(404)
 
     def chat(self, sid: str, title: str | None = None, parent: str | None = None) -> None:
@@ -64,8 +58,10 @@ class FakeLovia:
 
     def run(self, rid: str, sid: str | None, model: str | None, **over: Any) -> dict[str, Any]:
         usage = {"input_tokens": 1000, "output_tokens": 100, "cache_read_tokens": 0}
+        # The name Settings → Models gives the model, as lovia reads it.
+        label = {"gpt-mini": "Mini", "claude-x": "Claude X"}.get(model or "")
         row = {"run_id": rid, "session_id": sid, "model": model, "finished_at": 100.0}
-        self.runs.append({**row, "usage": usage, **over})
+        self.runs.append({**row, "model_label": label, "usage": usage, **over})
         return self.runs[-1]
 
 
@@ -102,7 +98,9 @@ async def test_runs_are_filed_by_their_top_chat_and_model(
         ("mini", False, None),
     ]
     assert titles["top"] == "Refactor"
+    # The records name the models' labels: no UI-internal /api/config read.
     assert labels == {"gpt-mini": "Mini", "claude-x": "Claude X"}
+    assert {u.path for u in lovia.asked} == {"/api/runs/history", "/api/sessions"}
     # Chats are read by id, the tasks' parents after them; never one by one.
     assert not [u for u in lovia.asked if u.path.startswith("/api/sessions/")]
 

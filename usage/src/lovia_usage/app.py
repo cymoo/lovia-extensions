@@ -64,16 +64,6 @@ def _top(chats: dict[str, dict[str, Any]], chat_id: str | None) -> str | None:
     return chat_id
 
 
-async def _labels(api: Any) -> dict[str, str]:
-    """Model name → the name Settings → Models gives it."""
-    try:
-        config = await _get(api, "/api/config")
-    except Exception:  # no model settings on this server
-        return {}
-    # A run names its model without the vendor prefix a profile may carry.
-    return {p["model"].split(":", 1)[-1]: p["display_name"] for p in config.get("models", [])}
-
-
 async def read(api: Any) -> tuple[list[dict[str, Any]], dict[str, str | None], dict[str, str]]:
     """The runs as :func:`summarize` takes them, the chats' titles and the
     models' labels."""
@@ -93,7 +83,9 @@ async def read(api: Any) -> tuple[list[dict[str, Any]], dict[str, str | None], d
             }
         )
     titles = {chat_id: row.get("title") for chat_id, row in chats.items()}
-    return runs, titles, await _labels(api)
+    # The name Settings → Models gives a model; one without keeps its own.
+    labels = {r["model"]: r["model_label"] for r in records if r.get("model_label")}
+    return runs, titles, labels
 
 
 # ---------------------------------------------------------------- prices -

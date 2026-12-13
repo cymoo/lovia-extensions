@@ -13,11 +13,11 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from lovia.web.extensions import Extension, ExtensionContext
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 
-#: The first lovia with ``ctx.events()``; Settings → Extensions opens the
-#: page from 0.9.461 on.
-REQUIRES_LOVIA = (0, 9, 462)
+#: The first lovia whose page's form controls (``lv-switch``) are public; it
+#: has ``ctx.events()`` too.
+REQUIRES_LOVIA = (0, 9, 468)
 
 
 def _check_lovia() -> None:
