@@ -7,7 +7,8 @@ one tool for the assistant, one route, one page.
 2. Rename `example`, `lovia_example` and `lovia-example` everywhere, and add
    the package to `known-first-party` in the repository's `pyproject.toml`.
 3. Delete the `Extension` fields you do not need: each is optional.
-4. Add a row to the catalog in the repository's `README.md` and `README-zh.md`.
+4. Add it to the repository's `catalog.json`, with one line in English and
+   one in Chinese.
 
 ```bash
 pytest <id>          # from the repository root

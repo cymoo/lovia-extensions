@@ -22,11 +22,11 @@ only ones you trust.
 | [usage](usage/) | How many tokens the assistant used: by day, model and chat, with costs from prices you enter | `lovia-usage` | Beta |
 | [notify](notify/) | A phone notification when a reply is ready, a run failed or the assistant waits for you, through ntfy, Bark or a webhook | `lovia-notify` | Beta |
 
-**To install one:** in `lovia web` (0.9.464 or later), open Settings →
+**To install one:** in `lovia web` (0.9.475 or later), open Settings →
 Extensions: the ones not installed yet are listed under **Official
-extensions**, each with **Install**. Restart `lovia web` afterwards. On an
-older lovia, enter the extension's directory here instead, e.g.
-`https://github.com/cymoo/lovia-extensions/tree/main/weixin`.
+extensions**, each with **Install**, which installs it from PyPI. Restart
+`lovia web` afterwards. On an older lovia, enter its package's name instead,
+e.g. `lovia-weixin`.
 
 That list is [`catalog.json`](catalog.json), which lovia reads from this
 repository's `main`: an extension appears there once it is in the file, with
@@ -95,11 +95,14 @@ git tag weixin-v0.1.0 && git push origin weixin-v0.1.0
 that directory and publishes it to PyPI with
 [trusted publishing](https://docs.pypi.org/trusted-publishers/).
 
-**The PyPI side is set up by a maintainer, once per extension:** on PyPI, add
-a (pending) trusted publisher for the project `lovia-<id>` with owner `cymoo`,
-repository `lovia-extensions`, workflow `release.yml` and environment `pypi`;
-and create the `pypi` environment in this repository's settings. Until that is
-done the release job fails at the publish step and nothing is uploaded.
+**A new extension's first release needs a maintainer on PyPI:** add a pending
+trusted publisher for the project `lovia-<id>` with owner `cymoo`, repository
+`lovia-extensions`, workflow `release.yml` and environment `pypi` (the `pypi`
+environment exists in this repository already), then push its tag. Until that
+is done the release job fails at the publish step and nothing is uploaded.
+PyPI holds one pending publisher per configuration, and every extension's is
+the same, so add the next one only once the last has published. Later
+releases need nothing on PyPI.
 
 ## License
 

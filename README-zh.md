@@ -20,9 +20,9 @@
 | [usage](usage/README-zh.md) | 助手用了多少 token：按天、按模型、按对话，按你填的价格算费用 | `lovia-usage` | Beta |
 | [notify](notify/README-zh.md) | 回答好了、运行出错、助手在等你时推送到手机，经 ntfy、Bark 或 Webhook | `lovia-notify` | Beta |
 
-**安装：** 在 `lovia web`（0.9.464 及以后）里打开 设置 → 扩展，还没装的都列在
-**官方扩展**下面，点**安装**，然后重启 `lovia web`。更早的 lovia 改填扩展在本仓库的
-目录，例如 `https://github.com/cymoo/lovia-extensions/tree/main/weixin`。
+**安装：** 在 `lovia web`（0.9.475 及以后）里打开 设置 → 扩展，还没装的都列在
+**官方扩展**下面，点**安装**就从 PyPI 装好，然后重启 `lovia web`。更早的 lovia
+改填它的包名，例如 `lovia-weixin`。
 
 这个列表就是 [`catalog.json`](catalog.json)，lovia 从本仓库的 `main` 读取：扩展写进
 这个文件就会出现在列表里，lovia 不用为此发版。
@@ -86,10 +86,12 @@ git tag weixin-v0.1.0 && git push origin weixin-v0.1.0
 `.github/workflows/release.yml` 会核对标签和版本号，构建那个目录，用
 [trusted publishing](https://docs.pypi.org/trusted-publishers/) 发布到 PyPI。
 
-**PyPI 一侧由维护者配置，每个扩展一次：** 在 PyPI 上为项目 `lovia-<id>` 添加
-（pending）trusted publisher：owner `cymoo`，仓库 `lovia-extensions`，workflow
-`release.yml`，environment `pypi`；并在本仓库设置里创建 `pypi` 环境。
-配好之前，发布任务会在上传那一步失败，不会传上去任何东西。
+**新扩展第一次发布前，要由维护者在 PyPI 上配置：** 为项目 `lovia-<id>` 添加
+pending trusted publisher：owner `cymoo`，仓库 `lovia-extensions`，workflow
+`release.yml`，environment `pypi`（本仓库已有 `pypi` 环境），再推它的标签。
+配好之前，发布任务会在上传那一步失败，不会传上去任何东西。同一套配置 PyPI
+只允许一个 pending publisher，而每个扩展的配置都一样，所以要等上一个发布成功
+再加下一个。以后再发版，PyPI 上什么都不用做。
 
 ## 许可
 

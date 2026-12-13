@@ -1,6 +1,6 @@
 """catalog.json, which lovia's Settings → Extensions lists, against the
-directories here: every extension in it once, from its own folder, with
-words in English and Chinese. Stdlib only: ``python .github/check_catalog.py``.
+directories here: every extension in it once, installed by its PyPI name,
+with words in English and Chinese. Stdlib only: ``python .github/check_catalog.py``.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = "https://github.com/cymoo/lovia-extensions/tree/main/{}"
+SOURCE = "lovia-{}"
 NOT_LISTED = {"template"}
 
 
