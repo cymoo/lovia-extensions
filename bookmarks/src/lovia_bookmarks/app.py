@@ -1,15 +1,20 @@
 """The routes the message action and the Bookmarks page use. What a chat is
 called, and whether it is still there, comes from lovia's own
-``GET /api/sessions?ids=``, over ``ctx.api``."""
+``GET /api/sessions?ids=``, over ``ctx.api``; which messages a rewind cut,
+from following ``ctx.events()``."""
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 import re
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, FastAPI, HTTPException, Response
 from lovia.web.extensions import Extension, ExtensionContext
 from pydantic import BaseModel, Field
 
@@ -119,17 +124,6 @@ def build_router(store: Store, api: Any) -> APIRouter:
             out.append(BookmarkOut(**b.model_dump(), gone=gone))
         return out
 
-    @router.post("/rewound/{session_id}", status_code=204)
-    async def rewound(session_id: str) -> Response:
-        """The chat was rewound: mark the bookmarks whose message it cut."""
-        kept = [b for b in store.all() if b.session_id == session_id and not b.lost]
-        if kept:
-            res = await api.get(f"/api/sessions/{session_id}")
-            res.raise_for_status()
-            entries = res.json().get("entries") or []
-            store.lose({b.id for b in kept if not holds(entries, b.run, b.index)})
-        return Response(status_code=204)
-
     @router.patch("/items/{bookmark_id}", response_model=Bookmark)
     async def note(bookmark_id: str, body: NotePatch) -> Bookmark:
         found = store.set_note(bookmark_id, " ".join(body.note.split()))
@@ -151,11 +145,49 @@ def build_router(store: Store, api: Any) -> APIRouter:
     return router
 
 
+async def rewound(store: Store, api: Any, session_id: str) -> None:
+    """The chat was rewound: mark the bookmarks whose message it cut."""
+    kept = [b for b in store.all() if b.session_id == session_id and not b.lost]
+    if kept:
+        res = await api.get(f"/api/sessions/{quote(session_id)}")
+        res.raise_for_status()
+        entries = res.json().get("entries") or []
+        store.lose({b.id for b in kept if not holds(entries, b.run, b.index)})
+
+
+async def follow_events(store: Store, ctx: ExtensionContext) -> None:
+    """Rewinds and new titles, from ``ctx.events()``, for as long as the
+    server runs, whether or not a page is open."""
+    async for event, data in ctx.events():
+        session_id = data.get("session_id")
+        if not isinstance(session_id, str):
+            continue
+        try:
+            if event == "session_rewound":
+                await rewound(store, ctx.api, session_id)
+            elif event == "session_retitled":  # what a deleted chat stays called
+                store.retitle(session_id, data.get("title"))
+        except Exception as exc:  # one event's trouble must not end the listening
+            log.warning("%s of chat %s: %s", event, session_id, exc)
+
+
 def build(ctx: ExtensionContext) -> Extension:
     store = Store(ctx.data / "bookmarks.json")
+
+    @contextlib.asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        task = asyncio.create_task(follow_events(store, ctx))
+        try:
+            yield
+        finally:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
     return Extension(
         static=Path(__file__).parent / "static",
         scripts=["view.js"],
         styles=["view.css"],
         router=build_router(store, ctx.api),
+        lifespan=lifespan,
     )

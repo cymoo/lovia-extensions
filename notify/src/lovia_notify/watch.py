@@ -1,7 +1,7 @@
 """Turns lovia's lifecycle events into notices: a chat's run finished or
 failed, or a run waits for an approval or an answer.
 
-Everything comes from ``ctx.api``: ``/api/events`` says that something
+Everything comes from lovia's API: ``ctx.events()`` says that something
 happened, ``/api/runs`` what a run waits on (the call, its tool and its
 arguments), ``/api/sessions?ids=`` a chat's title and whether it is a
 background task's, and ``/api/sessions/{id}`` the answer of a finished run.
@@ -15,14 +15,17 @@ import logging
 import re
 import time
 from collections import OrderedDict
-from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
-from typing import Any
+from collections.abc import Awaitable, Callable, Coroutine
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 import httpx
 
 from .channels import Event, Notice
 from .store import Settings, Store
+
+if TYPE_CHECKING:
+    from lovia.web.extensions import ExtensionContext
 
 log = logging.getLogger("lovia_notify")
 
@@ -113,20 +116,6 @@ def _call(name: str, arguments: str | None) -> str:
     return _cut(f"{name} · {first}" if first else name, 120)
 
 
-async def _sse(response: httpx.Response) -> AsyncIterator[tuple[str, dict[str, Any]]]:
-    event = ""
-    async for line in response.aiter_lines():
-        if line.startswith("event:"):
-            event = line[6:].strip()
-        elif line.startswith("data:") and event:
-            try:
-                data = json.loads(line[5:])
-            except ValueError:
-                continue
-            if isinstance(data, dict):
-                yield event, data
-
-
 def _task(source: Any) -> bool:
     # A background task's own run; its report to the chat that started it is
     # ``subagent-report:`` and is that chat's run.
@@ -134,13 +123,11 @@ def _task(source: Any) -> bool:
 
 
 class Watcher:
-    #: Seconds before following the events again after losing them.
-    retry_delay = 2.0
-
     def __init__(
-        self, api: httpx.AsyncClient, store: Store, send: Callable[[Notice], Awaitable[None]]
+        self, ctx: ExtensionContext, store: Store, send: Callable[[Notice], Awaitable[None]]
     ) -> None:
-        self.api = api
+        self.ctx = ctx
+        self.api = ctx.api
         self.store = store
         self.send = send
         #: When each live run started (epoch seconds), by run id.
@@ -154,23 +141,23 @@ class Watcher:
 
     async def run(self) -> None:
         try:
-            while True:
+            async for event, data in self.ctx.events():
                 try:
-                    async with self.api.stream("GET", "/api/events") as res:
-                        if res.status_code < 400:
-                            self.watching = True
-                            # After subscribing, so nothing slips in between;
-                            # what the stream says meanwhile waits in it.
-                            await self._seed()
-                            async for event, data in _sse(res):
-                                self._on(event, data)
+                    if event == "connected":
+                        self.watching = True
+                        # After subscribing, so nothing slips in between;
+                        # what the stream says meanwhile waits in it.
+                        await self._seed()
+                    elif event == "disconnected":
+                        self.watching = False
+                    else:
+                        self._on(event, data)
                 except httpx.HTTPError as exc:
-                    log.debug("notify: lost lovia's events: %s", type(exc).__name__)
+                    log.debug("notify: lovia's API did not answer: %s", type(exc).__name__)
                 except Exception:  # whatever it was, the watch must go on
-                    log.exception("notify: following lovia's events failed")
-                self.watching = False
-                await asyncio.sleep(self.retry_delay)
+                    log.exception("notify: an event could not be handled")
         finally:
+            self.watching = False
             for task in list(self._tasks):
                 task.cancel()
             await asyncio.gather(*self._tasks, return_exceptions=True)

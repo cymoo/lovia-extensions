@@ -100,9 +100,6 @@ const t = (key, params) => lovia.t(`notify.${key}`, params);
 // The words lovia adds to a notice ("Done", "Approve …?") go in the page's.
 const lang = () => lovia.state.lang || 'en';
 
-const BELL =
-  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
-
 // ------------------------------------------------------------------ state -
 
 /** The form's own copy of the saved settings: a secret is null (keep the
@@ -333,7 +330,6 @@ function Page({ initial }) {
 
 lovia.registerView('notify', {
   title: t('title'),
-  nav: { icon: BELL },
   async render(el) {
     const res = await lovia.fetch(`${API}/settings`);
     if (!res.ok) throw new Error(t('loadFailed'));

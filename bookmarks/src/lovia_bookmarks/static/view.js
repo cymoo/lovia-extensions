@@ -92,15 +92,8 @@ let changed = () => {};
 
 // After the start, never at the top level: the page waits for this script.
 lovia.ready.then(() => loadMarks().catch(() => {}));
-lovia.on('lifecycle', ({ event, data }) => {
+lovia.on('lifecycle', ({ event }) => {
   if (event === 'open') loadMarks().catch(() => {});
-  // Messages were cut from a chat's end: mark the bookmarks that went with them.
-  const id = event === 'session_rewound' && data.session_id;
-  if (id && [...marks.keys()].some((k) => k.startsWith(`${id}\n`))) {
-    call(`/ext/bookmarks/rewound/${encodeURIComponent(id)}`, 'POST')
-      .then(() => changed())
-      .catch(() => {});
-  }
 });
 
 // ----------------------------------------------------------------- action -

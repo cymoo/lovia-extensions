@@ -75,7 +75,6 @@ const clock = (at) =>
 
 lovia.registerView('weixin', {
   title: t('title'),
-  nav: { icon: 'message-circle' },
   async render(el) {
     const card = h('div', { className: 'wx-card' });
     el.replaceChildren(card);

@@ -8,7 +8,7 @@ no public address, no third-party relay. **Status: beta.**
 
 ## Install
 
-Needs lovia 0.9.459 or newer. In `lovia web`: Settings → Extensions → install
+Needs lovia 0.9.461 or newer. In `lovia web`: Settings → Extensions → install
 
 ```
 lovia-weixin
@@ -20,8 +20,8 @@ first release), then restart `lovia web`.
 ## Connect
 
 1. In WeChat: Me → Settings → Plugins, turn on ClawBot.
-2. In lovia: open **WeChat** in the sidebar, press **Scan to connect**, and
-   scan the code with WeChat. If the phone shows a number, type it in.
+2. In lovia: in **Settings → Extensions**, click **Open** beside WeChat,
+   press **Scan to connect**, and scan the code with WeChat. If the phone shows a number, type it in.
 
 Only the WeChat account that scanned can talk to the assistant; messages from
 anyone else are ignored. Private chats only.

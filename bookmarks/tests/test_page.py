@@ -3,6 +3,7 @@ Chromium; ``BOOKMARKS_SHOTS=<dir>`` keeps a screenshot of each state."""
 
 from __future__ import annotations
 
+import asyncio
 import os
 import re
 from collections.abc import AsyncIterator
@@ -57,7 +58,7 @@ async def _chat(served: Any, script: list[Any], title: str, *turns: tuple[str, s
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 async def test_bookmark_list_and_land(
-    lovia_web: Any, script: list[Any], browser: Any, scheme: str
+    lovia_web: Any, script: list[Any], browser: Any, scheme: str, following: Any
 ) -> None:
     served = await lovia_web("bookmarks", ENTRY)
     migrate = await _chat(
@@ -118,9 +119,14 @@ async def test_bookmark_list_and_land(
     # Rewinding the last turn takes the reply's bookmark out of the chat.
     entries = (await served.client.get(f"/api/sessions/{migrate}")).json()["entries"]
     last = [m["ref"] for m in entries if m["role"] == "user"][-1]
-    async with page.expect_response(lambda r: "/ext/bookmarks/rewound/" in r.url):
-        res = await served.client.post(f"/api/sessions/{migrate}/rewind", json={"ref": last})
-        assert res.status_code == 200, res.text
+    await following(served, gone)
+    res = await served.client.post(f"/api/sessions/{migrate}/rewind", json={"ref": last})
+    assert res.status_code == 200, res.text
+    for _ in range(200):  # the extension hears of it through lovia's events
+        listed = (await served.client.get("/ext/bookmarks/listing")).json()
+        if any(b["gone"] == "message" for b in listed):
+            break
+        await asyncio.sleep(0.05)
 
     # 2. The page: newest first; a deleted chat shows as gone; a note.
     assert (await served.client.delete(f"/api/sessions/{gone}")).status_code == 200

@@ -58,7 +58,6 @@ async def test_the_page_connects_and_disconnects(
     card = page.locator(".wx-card")
 
     # 1. Not connected.
-    await page.get_by_role("link", name="微信").wait_for()
     connect = card.get_by_role("button", name="扫码连接")
     await connect.wait_for()
     assert await card.locator("h2").inner_text() == "微信"

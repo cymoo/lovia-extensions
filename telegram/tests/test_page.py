@@ -60,7 +60,6 @@ async def test_the_page_sets_up_pairs_and_disconnects(
     card = page.locator(".tg-card")
 
     # 1. Not set up.
-    await page.get_by_role("link", name="Telegram").wait_for()
     connect = card.get_by_role("button", name="连接")
     await connect.wait_for()
     assert await card.locator("h2").inner_text() == "Telegram"
