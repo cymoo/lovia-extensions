@@ -121,7 +121,7 @@ async def test_the_page_sets_up_pairs_and_disconnects(
     folder = card.locator(".tg-folder select")
     assert await folder.input_value() == ""
     options = await folder.locator("option").all_inner_texts()
-    assert options == ["默认（workspace）", "无项目", "notes"]
+    assert options == ["默认（workspace）", "对话", "notes"]  # 对话: as lovia's sidebar says
     await folder.select_option(label="notes")
     await page.get_by_text("已保存，下一个对话起生效").wait_for()
     got = (await served.client.get("/ext/telegram/folder")).json()
