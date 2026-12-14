@@ -24,6 +24,10 @@
 **官方扩展**下面，点**安装**就从 PyPI 装好，然后重启 `lovia web`。更早的 lovia
 改填它的包名，例如 `lovia-weixin`。
 
+自己写代码、用 lovia 的 `default_app()` 提供服务的应用也能加载它们，三行代码，读同一个
+home（lovia 0.9.486 及以后）：见[在自己的应用里](https://cymoo.github.io/lovia/zh/web-ui/#在自己的应用里)。
+那里装好之后要自己重启服务。
+
 这个列表就是 [`catalog.json`](catalog.json)，lovia 从本仓库的 `main` 读取：扩展写进
 这个文件就会出现在列表里，lovia 不用为此发版。
 

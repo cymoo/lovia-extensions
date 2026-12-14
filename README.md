@@ -28,6 +28,11 @@ extensions**, each with **Install**, which installs it from PyPI. Restart
 `lovia web` afterwards. On an older lovia, enter its package's name instead,
 e.g. `lovia-weixin`.
 
+An app of your own that serves lovia's `default_app()` loads them too, in
+three lines, from the same home (lovia 0.9.486 or later): see
+[In an app of your own](https://cymoo.github.io/lovia/web-ui/#in-an-app-of-your-own).
+There, restart the server yourself after an install.
+
 That list is [`catalog.json`](catalog.json), which lovia reads from this
 repository's `main`: an extension appears there once it is in the file, with
 no new lovia release.
