@@ -25,8 +25,8 @@ The bridge long-polls Telegram, so you need no public URL and no webhook.
    - `lovia-telegram`
 
    Restart `lovia web` when it says so.
-3. In **Settings → Extensions**, click **Open** beside Telegram, paste the
-   token and click **Connect**.
+3. In the sidebar, open **More → Telegram**, paste the token and click
+   **Connect**.
 4. The page shows a code such as `/pair 482913`. Send that message to your
    bot. The first Telegram user who sends it becomes the bot's owner, and the
    page turns to **Connected**.
@@ -77,7 +77,7 @@ one); a chat keeps the folder it started in.
   the page says so. If the bot has a webhook, it is removed.
 - Answers stream by editing about once a second, to stay within Telegram's
   rate limits.
-- Needs lovia 0.9.474 or newer. Extensions are in beta in lovia web.
+- Needs lovia 0.9.478 or newer. Extensions are in beta in lovia web.
 
 ## Development
 

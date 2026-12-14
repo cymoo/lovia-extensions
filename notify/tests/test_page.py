@@ -49,8 +49,11 @@ async def test_the_page(lovia_web: Any, push: Any, browser: Any, scheme: str) ->
 
     # 1. Fresh: every event on, no channel yet.
     await expect(view.get_by_role("heading", name="通知", exact=True)).to_be_visible()
-    # Settings → Extensions opens it: no sidebar link.
-    await expect(page.get_by_role("link", name="通知")).to_have_count(0)
+    # A setup page: its link waits under the sidebar's More, not in a row of its own.
+    await expect(page.get_by_role("link", name="通知")).to_be_hidden()
+    await page.locator(".lv-nav-more").click()
+    await expect(page.get_by_role("menuitem", name="通知", exact=True)).to_be_visible()
+    await page.keyboard.press("Escape")
     switches = view.get_by_role("switch")
     assert [await s.get_attribute("aria-checked") for s in await switches.all()] == [
         "true",
