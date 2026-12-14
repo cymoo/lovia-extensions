@@ -73,8 +73,13 @@ function lastMessage(at) {
   return t('lastDays', { n: Math.floor(minutes / 60 / 24) });
 }
 
+const NAV_ICON =
+  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg>';
+
 lovia.registerView('telegram', {
   title: t('title'),
+  // A setup page, opened once in a while: under the sidebar's More.
+  nav: { icon: NAV_ICON, pinned: false },
   async render(el) {
     const card = h('div', { className: 'tg-card' });
     el.replaceChildren(card);
