@@ -39,12 +39,14 @@ def _card(view: Any, channel: str) -> Any:
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 async def test_the_page(lovia_web: Any, push: Any, browser: Any, scheme: str) -> None:
-    served = await lovia_web("notify", "lovia_notify:extension")
+    served = await lovia_web()
     context = await browser.new_context(
         color_scheme=scheme, locale="zh-CN", viewport={"width": 1100, "height": 900}
     )
     page = await context.new_page()
-    await page.goto(f"{served.url}/?view=notify", wait_until="domcontentloaded")
+    await page.goto(
+        f"{served.url}/?token={served.token}&view=notify", wait_until="domcontentloaded"
+    )
     view = page.locator('[data-part="view"]')
 
     # 1. Fresh: every event on, no channel yet.
@@ -101,9 +103,7 @@ async def test_the_page(lovia_web: Any, push: Any, browser: Any, scheme: str) ->
     await save.click()
     await expect(page.get_by_text("已保存", exact=True)).to_be_visible()
     await expect(save).to_be_disabled()
-    stored = json.loads(
-        (served.home / "extensions" / "notify" / "data" / "settings.json").read_text("utf-8")
-    )
+    stored = json.loads((served.data / "settings.json").read_text("utf-8"))
     assert stored["bark"]["key"] == "barkkey_abcd" and stored["min_seconds"] == 60
     assert stored["lang"] == "zh"
 
@@ -127,10 +127,12 @@ async def test_the_page(lovia_web: Any, push: Any, browser: Any, scheme: str) ->
 
 
 async def test_english(lovia_web: Any, push: Any, browser: Any) -> None:
-    served = await lovia_web("notify", "lovia_notify:extension")
+    served = await lovia_web()
     context = await browser.new_context(locale="en-US", viewport={"width": 1000, "height": 800})
     page = await context.new_page()
-    await page.goto(f"{served.url}/?view=notify", wait_until="domcontentloaded")
+    await page.goto(
+        f"{served.url}/?token={served.token}&view=notify", wait_until="domcontentloaded"
+    )
     view = page.locator('[data-part="view"]')
     await expect(view.get_by_text("The assistant waits for you")).to_be_visible()
     await expect(_card(view, "bark")).to_contain_text("iPhone: the Bark app")

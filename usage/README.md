@@ -67,7 +67,7 @@ loads; nothing is sent anywhere.
 ## Development
 
 ```bash
-pip install -e usage pytest pytest-asyncio playwright   # beside lovia[web] 0.9.468+
+pip install -e usage pytest pytest-asyncio playwright   # beside lovia[web] 0.9.491+
 pytest usage                                             # USAGE_SHOTS=<dir> keeps screenshots
 ```
 

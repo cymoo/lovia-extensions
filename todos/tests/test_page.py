@@ -52,12 +52,12 @@ async def _said(served: Any, script: list[Any], title: str, message: str, **todo
     return session
 
 
-async def _titles_settled(served: Any) -> None:
-    """Until the extension shows the titles the chats were renamed to: its
-    event listener starts with the server and backs off until it connects."""
+async def _titles_settled(served: Any, *titles: str) -> None:
+    """Until the extension shows ``titles``, the ones the chats were renamed
+    to: it hears of them through lovia's events."""
     for _ in range(200):
         items = (await served.client.get("/ext/todos/items")).json()["open"]
-        if all(t["chat"]["title"] != "A title" for t in items if t["chat"]):
+        if {t["chat"]["title"] for t in items if t["chat"]} == set(titles):
             return
         await asyncio.sleep(0.1)
     raise AssertionError("the chats' titles never reached the extension")
@@ -77,7 +77,7 @@ async def test_the_page(lovia_web: Any, script: list[Any], browser: Any, scheme:
         color_scheme=scheme, locale="zh-CN", viewport={"width": 1000, "height": 760}
     )
     page = await context.new_page()
-    await page.goto(f"{served.url}/?view=todos", wait_until="domcontentloaded")
+    await page.goto(f"{served.url}/?token={served.token}&view=todos", wait_until="domcontentloaded")
     view = page.locator('[data-part="view"]')
     rows = view.locator(".todos-row")
 
@@ -123,7 +123,9 @@ async def test_the_page(lovia_web: Any, script: list[Any], browser: Any, scheme:
     )
     await _add(served, "预订年会场地", _day(3))
     await _add(served, "把发票发给财务", done=True)
-    await _titles_settled(served)
+    await _titles_settled(
+        served, "Q4 预算复盘", "家里的事", "季度报告提纲", "Travel plans", "备份脚本"
+    )
     await page.reload(wait_until="domcontentloaded")
     await expect(view.locator("section .todos-row")).to_have_count(6)  # and one done, folded
 
@@ -239,7 +241,7 @@ async def test_english(lovia_web: Any, script: list[Any], browser: Any) -> None:
     await _add(served, "Renew my passport", _day(1))
     context = await browser.new_context(locale="en-US", viewport={"width": 1000, "height": 700})
     page = await context.new_page()
-    await page.goto(f"{served.url}/?view=todos", wait_until="domcontentloaded")
+    await page.goto(f"{served.url}/?token={served.token}&view=todos", wait_until="domcontentloaded")
     view = page.locator('[data-part="view"]')
     await expect(page.get_by_role("link", name="Todos")).to_be_visible()
     await expect(view.locator(".todos-head p")).to_have_text("1 open · things you said you'd do")

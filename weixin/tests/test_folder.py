@@ -8,7 +8,7 @@ from typing import Any
 
 
 async def test_the_folder_is_one_the_page_lists(lovia_web: Any, tmp_path: Path) -> None:
-    served = await lovia_web("weixin", "lovia_weixin:extension")
+    served = await lovia_web()
     (tmp_path / "other").mkdir()
     res = await served.client.post("/api/workspaces", json={"path": str(tmp_path / "other")})
     assert res.status_code == 200, res.text

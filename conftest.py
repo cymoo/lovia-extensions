@@ -1,5 +1,6 @@
-"""Shared by every extension's tests: a real ``lovia web`` with one
-extension loaded, listening on loopback, and a scripted model behind it.
+"""Shared by every extension's tests: the extension, from its project's
+source, on lovia's test server (``lovia.web.testing.serve_extension``), with
+a scripted model behind it.
 
 Run from the repository root: ``pytest weixin``.
 """
@@ -8,58 +9,25 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import json
-import os
-import socket
 import sys
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
+from lovia.testing import ScriptedProvider
+from lovia.transcript import TextDelta
 
 ROOT = Path(__file__).parent
+#: The test server's token: a page signs in with ``/?token=``.
+TOKEN = "test-token"
 
-# Each extension is a src-layout package: importable without installing it.
+# Each extension is a src-layout package: its tests import it from there.
 for _src in sorted(ROOT.glob("*/src")):
     if str(_src) not in sys.path:
         sys.path.insert(0, str(_src))
-
-_LEAKY_VARS = (
-    "OPENAI_API_KEY",
-    "OPENAI_BASE_URL",
-    "ANTHROPIC_API_KEY",
-    "ANTHROPIC_BASE_URL",
-    "LOVIA_MODEL",
-    "LOVIA_WEB_TOKEN",
-    "LOVIA_MAX_UPLOAD_MB",
-    "LOVIA_UPLOAD_ALLOWED_EXT",
-)
-
-
-@pytest.fixture(autouse=True)
-def _isolated(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: Any) -> None:
-    """No test reads the developer's ``~/.lovia`` or their API keys."""
-    home = tmp_path_factory.mktemp("user-home")
-    if "PLAYWRIGHT_BROWSERS_PATH" not in os.environ:
-        # Playwright looks for its browsers under the home that is about to go.
-        real = Path.home()
-        where = {"darwin": "Library/Caches", "win32": "AppData/Local"}.get(sys.platform, ".cache")
-        monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(real / where / "ms-playwright"))
-    monkeypatch.setenv("HOME", str(home))
-    monkeypatch.setenv("USERPROFILE", str(home))
-    for var in _LEAKY_VARS:
-        monkeypatch.delenv(var, raising=False)
-
-
-@pytest.fixture(autouse=True)
-def _own_imports() -> Iterator[None]:
-    """An extension's ``site/`` joins ``sys.path`` for good: not past a test."""
-    path = list(sys.path)
-    yield
-    sys.path[:] = path
 
 
 class Gate:
@@ -81,163 +49,119 @@ class Gate:
         await self._opened.wait()
 
 
+class Trickle:
+    """A scripted turn whose text arrives a few characters at a time."""
+
+    def __init__(self, then: Any, every: float = 0.02, size: int = 3) -> None:
+        self.then, self.every, self.size = then, every, size
+
+
 @pytest.fixture
 def gated() -> type[Gate]:
     """``gate = gated(text("..."))``: a turn held back until ``gate.open()``."""
     return Gate
 
 
+@pytest.fixture
+def trickled() -> type[Trickle]:
+    """``trickled(text("..."))``: a turn whose text comes a little at a time."""
+    return Trickle
+
+
+class Scripted(ScriptedProvider):
+    """Takes the next turn from ``turns`` as each call starts: a
+    :class:`Gate` waits there, a :class:`Trickle` slows the text down."""
+
+    def __init__(self, turns: list[Any]) -> None:
+        super().__init__([])
+        self.turns = turns
+
+    async def stream(self, entries: Any, **kwargs: Any) -> Any:
+        turn = self.turns.pop(0) if self.turns else None
+        if isinstance(turn, Gate):
+            await turn.wait()
+            turn = turn.then
+        trickle = None
+        if isinstance(turn, Trickle):
+            trickle, turn = turn, turn.then
+        if turn is not None:
+            self.extend([turn])
+        pending = ""
+        async for delta in super().stream(entries, **kwargs):
+            if trickle is not None and isinstance(delta, TextDelta):
+                pending += delta.text
+                if len(pending) >= trickle.size:
+                    await asyncio.sleep(trickle.every)
+                    yield TextDelta(text=pending)
+                    pending = ""
+                continue
+            if pending:
+                yield TextDelta(text=pending)
+                pending = ""
+            yield delta
+
+
 class Turns(list):  # type: ignore[type-arg]
-    """The model's script; ``seen`` holds what it was sent on each turn."""
+    """The model's script; ``seen`` holds what it was sent on each call."""
 
     def __init__(self) -> None:
         super().__init__()
-        self.seen: list[list[Any]] = []
+        self.model = Scripted(self)
+
+    @property
+    def seen(self) -> list[list[Any]]:
+        return self.model.entries
 
 
 @pytest.fixture
-def script(monkeypatch: pytest.MonkeyPatch) -> Turns:
-    """The model's turns, in order (``lovia.testing``'s ``text`` and ``call``,
-    or a :class:`Gate` around one). The chat's title is not one of them."""
-    from lovia.testing import ScriptedProvider, text
-    from lovia.web.config import models as models_module
-    from lovia.web.titles import TITLE_INSTRUCTIONS
-
-    turns = Turns()
-
-    def _titling(entries: Any) -> bool:
-        return any(getattr(e, "content", None) == TITLE_INSTRUCTIONS for e in entries)
-
-    class Scripted(ScriptedProvider):
-        def __init__(self) -> None:
-            super().__init__([])
-            self._script = turns  # shared: every agent the server builds pops it
-
-        def _pop(self, input: Any) -> Any:
-            if _titling(input):
-                return text("A title")
-            turns.seen.append(list(input))
-            return super()._pop(input)
-
-        async def stream(self, entries: Any, **kwargs: Any) -> Any:
-            # A chat's title is asked for alongside its first run: it must not
-            # open (or wait on) a gate meant for that run.
-            if not _titling(entries) and turns and isinstance(turns[0], Gate):
-                gate = turns[0]
-                await gate.wait()
-                turns[0] = gate.then
-            async for delta in super().stream(entries, **kwargs):
-                yield delta
-
-    monkeypatch.setattr(models_module, "provider_from_string", lambda *a, **k: Scripted())
-    return turns
+def script() -> Turns:
+    """The model's turns, in order: ``lovia.testing``'s ``text`` and
+    ``call``, or a :class:`Gate` or :class:`Trickle` around one. Every model
+    call the server makes takes one; chats get no generated title."""
+    return Turns()
 
 
-def _free_port() -> int:
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
-
-
-def place(home: Path, name: str, entry: str, version: str = "0.0.0") -> Path:
-    """Install the extension ``name`` by hand: what ``pip install --target``
-    leaves, pointing at ``entry`` (``package:function``), already importable.
-    Returns its directory."""
-    module = entry.split(":")[0].split(".")[0]
-    site = home / "extensions" / name / "site"
-    info = site / f"{module}-{version}.dist-info"
-    info.mkdir(parents=True)
-    (info / "METADATA").write_text(
-        f"Metadata-Version: 2.1\nName: {module}\nVersion: {version}\n", "utf-8"
-    )
-    (info / "entry_points.txt").write_text(f"[lovia.web.extensions]\n{name} = {entry}\n", "utf-8")
-    return site.parent
-
-
-@dataclass
+@dataclass(frozen=True)
 class Served:
-    url: str
-    #: Signed in as the page would be; streams read as they arrive.
+    #: Signed in; streams read as they arrive.
     client: httpx.AsyncClient
-    home: Path
+    url: str
     workspace: Path
-    app: Any
+    #: The extension's ``ctx.data``.
+    data: Path
+    #: For a page: open ``{url}/?token={token}`` first.
+    token: str
 
 
 @pytest.fixture
 async def lovia_web(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, script: list[Any]
-) -> AsyncIterator[Callable[..., Any]]:
-    """``await lovia_web("weixin", "lovia_weixin:extension")``: the server
-    ``lovia web --home <tmp>/home <tmp>/workspace`` would be, with that one
-    extension, listening until the test ends. Call it again for a restart."""
-    import uvicorn
-    from lovia.web import __main__ as cli
+    request: pytest.FixtureRequest, tmp_path: Path, script: Turns
+) -> AsyncIterator[Callable[..., Awaitable[Served]]]:
+    """``await lovia_web()``: the test's extension, from its source, on
+    ``lovia web`` until the test ends, ``script`` behind it. Call it again
+    for a restart: the same home, workspace and data. ``prepare(data)`` runs
+    before the extension's function."""
+    from lovia.web.testing import serve_extension
 
-    home, workspace = tmp_path / "home", tmp_path / "workspace"
-    home.mkdir()
-    workspace.mkdir()
-    (home / "config.json").write_text(
-        json.dumps(
-            {
-                "version": 3,
-                "models": [
-                    {"id": "default", "model": "openai:gpt-x", "api_key": "sk-test-0000000000"}
-                ],
-            }
-        ),
-        "utf-8",
-    )
-    monkeypatch.chdir(workspace)
-
-    class Server(uvicorn.Server):
-        @contextlib.contextmanager
-        def capture_signals(self) -> Iterator[None]:  # the test runner's stay
-            yield
-
-    running: list[tuple[Any, asyncio.Task[None], httpx.AsyncClient]] = []
+    project = ROOT / request.path.relative_to(ROOT).parts[0]
+    running: list[contextlib.AsyncExitStack] = []
 
     async def stop() -> None:
-        from sse_starlette.sse import AppStatus
-
         while running:
-            server, task, client = running.pop()
-            await client.aclose()
-            # What uvicorn's signal handler does: the open event streams end
-            # only once sse-starlette hears of the exit, and no signal comes.
-            AppStatus.should_exit = True
-            server.should_exit = True
-            try:
-                await asyncio.wait_for(task, 30)
-            finally:
-                AppStatus.should_exit = False
+            await running.pop().aclose()
 
-    async def serve(name: str, entry: str, *argv: str) -> Served:
+    async def serve(*, prepare: Callable[[Path], None] | None = None) -> Served:
         await stop()
-        if not (home / "extensions" / name / "site").exists():
-            place(home, name, entry)
-        served: dict[str, Any] = {}
-        monkeypatch.setattr(cli, "_listen", lambda app, **kw: served.update(app=app, **kw))
-        port = _free_port()
-        assert cli.main(["--home", str(home), "--port", str(port), *argv, str(workspace)]) == 0
-        server = Server(
-            uvicorn.Config(served["app"], host="127.0.0.1", port=port, log_level="warning")
+        stack = contextlib.AsyncExitStack()
+        running.append(stack)
+        web = await stack.enter_async_context(
+            serve_extension(
+                project, model=script.model, root=tmp_path, token=TOKEN, prepare=prepare
+            )
         )
-        task = asyncio.create_task(server.serve())
-        url = f"http://127.0.0.1:{port}"
-        client = httpx.AsyncClient(
-            base_url=url,
-            timeout=httpx.Timeout(30.0),
-            trust_env=False,
-            transport=httpx.AsyncHTTPTransport(retries=5),
-        )
-        running.append((server, task, client))
-        for _ in range(200):
-            if server.started:
-                break
-            await asyncio.sleep(0.02)
-        assert server.started, "lovia web did not start"
-        return Served(url=url, client=client, home=home, workspace=workspace, app=served["app"])
+        return Served(web.client, web.url, web.workspace, web.data, TOKEN)
 
-    yield serve
-    await stop()
+    try:
+        yield serve
+    finally:
+        await stop()

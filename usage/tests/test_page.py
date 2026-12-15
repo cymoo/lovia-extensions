@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from lovia import Usage
-from lovia.testing import ScriptedProvider, text
+from lovia.testing import text
 
 playwright = pytest.importorskip("playwright.async_api")
 expect = playwright.expect
@@ -67,9 +67,13 @@ async def _shot(page: Any, name: str) -> None:
 
 
 def _config(home: Path) -> None:
-    models = [{**m, "api_key": "sk-test-0000000000"} for m in MODELS]
-    body = {"version": 3, "models": models, "roles": {"chat": "sonnet"}}
-    (home / "config.json").write_text(json.dumps(body), "utf-8")
+    """Settings → Models: the three, the chat on Sonnet. The test server
+    answers each with the script."""
+    path = home / "config.json"
+    config = json.loads(path.read_text("utf-8"))
+    config["models"] = [{**m, "api_key": "sk-test-0000000000"} for m in MODELS]
+    config["roles"]["chat"] = "sonnet"
+    path.write_text(json.dumps(config), "utf-8")
 
 
 def _usage(rng: random.Random, prompt: int, model: str | None) -> dict[str, int]:
@@ -152,11 +156,11 @@ async def test_the_page(
     browser: Any,
     tmp_path: Path,
     scheme: str,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     home = tmp_path / "home"
+    await lovia_web()
     _config(home)
-    served = await lovia_web("usage", "lovia_usage:extension")
+    served = await lovia_web()  # a restart: on those models
     context = await browser.new_context(
         color_scheme=scheme,
         locale="zh-CN",
@@ -164,7 +168,7 @@ async def test_the_page(
         viewport={"width": 1100, "height": 900},
     )
     page = await context.new_page()
-    await page.goto(f"{served.url}/?view=usage", wait_until="domcontentloaded")
+    await page.goto(f"{served.url}/?token={served.token}&view=usage", wait_until="domcontentloaded")
     view = page.locator('[data-part="view"]')
 
     # 1. Nothing yet: what the page will show, and no period to pick.
@@ -174,7 +178,7 @@ async def test_the_page(
     await _shot(page, f"1-empty-{scheme}")
 
     # 2. A month of runs; two chats are real, so they open.
-    monkeypatch.setattr(ScriptedProvider, "model", NAMES["sonnet"])
+    script.model.model = NAMES["sonnet"]  # type: ignore[attr-defined]
     refactor = await _real_chat(served, script, SEEDED[0][0], "支付模块的错误处理太乱了")
     weekly = await _real_chat(served, script, SEEDED[1][0], "帮我把这周的看板改版写成周报")
     agent = (await served.client.get(f"/api/sessions/{refactor}")).json()["agent"]
@@ -257,13 +261,13 @@ async def test_the_page(
 
 
 async def test_english(lovia_web: Any, script: list[Any], browser: Any) -> None:
-    served = await lovia_web("usage", "lovia_usage:extension")
+    served = await lovia_web()
     usage = Usage(input_tokens=12_000, output_tokens=800)
     script.append(dataclasses.replace(text("Sure."), usage=usage))
     await served.client.post("/api/chat", json={"message": "Hello"})
     context = await browser.new_context(locale="en-US", viewport={"width": 1000, "height": 800})
     page = await context.new_page()
-    await page.goto(f"{served.url}/?view=usage", wait_until="domcontentloaded")
+    await page.goto(f"{served.url}/?token={served.token}&view=usage", wait_until="domcontentloaded")
     view = page.locator('[data-part="view"]')
     await expect(page.get_by_role("link", name="Usage")).to_be_visible()
     await expect(view.locator(".usage-tile").first).to_contain_text("12.8K")

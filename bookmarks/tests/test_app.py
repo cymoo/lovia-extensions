@@ -10,8 +10,6 @@ from lovia.testing import text
 from lovia_bookmarks.app import excerpt, follow_events
 from lovia_bookmarks.store import Store
 
-ENTRY = "lovia_bookmarks:extension"
-
 
 async def _chat(served: Any, script: list[Any], *turns: tuple[str, str]) -> str:
     """A chat of ``(question, answer)`` turns; its id."""
@@ -44,7 +42,7 @@ async def _bookmark(served: Any, session: str, question: str, role: str) -> Any:
 
 
 async def test_bookmark_list_and_gone(lovia_web: Any, script: list[Any], following: Any) -> None:
-    served = await lovia_web("bookmarks", ENTRY)
+    served = await lovia_web()
     session = await _chat(
         served, script, ("first question", "first **answer**"), ("second question", "second")
     )
@@ -95,7 +93,7 @@ async def test_bookmark_list_and_gone(lovia_web: Any, script: list[Any], followi
 
 
 async def test_note_remove_restore(lovia_web: Any, script: list[Any]) -> None:
-    served = await lovia_web("bookmarks", ENTRY)
+    served = await lovia_web()
     session = await _chat(served, script, ("hello", "hi"))
     made = (await _bookmark(served, session, "hello", "user")).json()
 

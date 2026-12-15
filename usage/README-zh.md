@@ -56,7 +56,7 @@ token 填上每个模型的价格：输入、输出，以及可选的缓存读�
 ## 开发
 
 ```bash
-pip install -e usage pytest pytest-asyncio playwright   # 配合 lovia[web] 0.9.468+
+pip install -e usage pytest pytest-asyncio playwright   # 配合 lovia[web] 0.9.491+
 pytest usage                                             # USAGE_SHOTS=<dir> 保留截图
 ```
 

@@ -8,7 +8,6 @@ from typing import Any
 import lovia
 import lovia_snake
 import pytest
-from fastapi.testclient import TestClient
 from lovia import UserError
 
 STATIC = Path(lovia_snake.__file__).parent / "static"
@@ -42,18 +41,19 @@ def test_the_package_lists_no_dependencies() -> None:
     assert project["entry-points"]["lovia.web.extensions"] == {"snake": "lovia_snake:extension"}
 
 
-def test_lovia_web_loads_it_and_serves_its_page(lovia_web: Any) -> None:
-    with TestClient(lovia_web(), base_url="http://localhost") as client:
-        rows = {row["id"]: row for row in client.get("/api/extensions").json()}
-        assert rows["snake"]["status"] == "running", rows["snake"]
-        assert rows["snake"]["version"] == lovia_snake.__version__
+async def test_lovia_web_loads_it_and_serves_its_page(lovia_web: Any) -> None:
+    client = (await lovia_web()).client
+    rows = {row["id"]: row for row in (await client.get("/api/extensions")).json()}
+    assert rows["snake"]["status"] == "running", rows["snake"]
+    assert rows["snake"]["version"] == lovia_snake.__version__
 
-        page = client.get("/")
-        assert page.status_code == 200
-        assert "/ext/snake/static/view.js" in page.text
+    page = await client.get("/")
+    assert page.status_code == 200
+    assert "/ext/snake/static/view.js" in page.text
 
-        for name in ("view.js", "ui.js", "snake.css"):
-            served = client.get(f"/ext/snake/static/{name}")
-            assert served.status_code == 200, name
-            assert served.content == (STATIC / name).read_bytes()
-        assert "javascript" in client.get("/ext/snake/static/view.js").headers["content-type"]
+    for name in ("view.js", "ui.js", "snake.css"):
+        served = await client.get(f"/ext/snake/static/{name}")
+        assert served.status_code == 200, name
+        assert served.content == (STATIC / name).read_bytes()
+    script = await client.get("/ext/snake/static/view.js")
+    assert "javascript" in script.headers["content-type"]

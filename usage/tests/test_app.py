@@ -9,13 +9,14 @@ from typing import Any
 
 import pytest
 from lovia import Usage
-from lovia.testing import ScriptedProvider, call, text
+from lovia.testing import call, text
 
 
 @pytest.fixture(autouse=True)
-def _named_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The name a run record gives the model: what a real provider has."""
-    monkeypatch.setattr(ScriptedProvider, "model", "gpt-x")
+def _named_model(script: Any) -> None:
+    """The name a run record gives the model, as a real provider has it:
+    the test server's one model profile's, which Settings calls "Scripted"."""
+    script.model.model = "scripted"
 
 
 def _said(words: str, inp: int, out: int, cached: int = 0) -> Any:
@@ -41,7 +42,7 @@ async def _summary(served: Any, period: str = "today") -> dict[str, Any]:
 
 
 async def test_runs_are_counted_by_chat_and_model(lovia_web: Any, script: list[Any]) -> None:
-    served = await lovia_web("usage", "lovia_usage:extension")
+    served = await lovia_web()
     assert (await _summary(served))["empty"] is True
 
     script += [_said("Hi.", 1200, 300, cached=800), _said("Sure.", 2000, 500, cached=1500)]
@@ -57,7 +58,7 @@ async def test_runs_are_counted_by_chat_and_model(lovia_web: Any, script: list[A
     assert t["total"] == 4500 and t["cost"] is None and t["unpriced"] == 4500
     assert sum(s["total"] for s in got["series"]) == 4500
     [model] = got["models"]
-    assert (model["key"], model["label"], model["runs"]) == ("gpt-x", "openai:gpt-x", 3)
+    assert (model["key"], model["label"], model["runs"]) == ("scripted", "Scripted", 3)
     assert [(c["id"], c["total"], c["runs"]) for c in got["chats"]] == [
         (budget, 4000, 2),
         (other, 500, 1),
@@ -68,10 +69,10 @@ async def test_runs_are_counted_by_chat_and_model(lovia_web: Any, script: list[A
         "/ext/usage/prices",
         json={
             "currency": "¥",
-            "models": {"gpt-x": {"input": 2, "output": 8, "cache_read": 0.5}, "x": {}},
+            "models": {"scripted": {"input": 2, "output": 8, "cache_read": 0.5}, "x": {}},
         },
     )
-    assert res.status_code == 200 and list(res.json()["models"]) == ["gpt-x"]
+    assert res.status_code == 200 and list(res.json()["models"]) == ["scripted"]
     t = (await _summary(served, "7d"))["totals"]
     assert t["cost"] == pytest.approx((1300 * 2 + 2300 * 0.5 + 900 * 8) / 1e6)
     assert t["unpriced"] == 0
@@ -89,7 +90,7 @@ async def test_runs_are_counted_by_chat_and_model(lovia_web: Any, script: list[A
 
 
 async def test_a_background_task_counts_toward_its_chat(lovia_web: Any, script: list[Any]) -> None:
-    served = await lovia_web("usage", "lovia_usage:extension")
+    served = await lovia_web()
     # The chat's turns, the task's, and the one its report brings (in a run
     # of its own, or in the chat's own if that is still going).
     script += [call("spawn_subagent", {"prompt": "dig"})] + [_said("ok", 100, 10)] * 3
@@ -105,7 +106,7 @@ async def test_a_background_task_counts_toward_its_chat(lovia_web: Any, script: 
 
 
 async def test_a_bad_period_is_refused(lovia_web: Any, script: list[Any]) -> None:
-    served = await lovia_web("usage", "lovia_usage:extension")
+    served = await lovia_web()
     res = await served.client.get("/ext/usage/summary", params={"period": "year"})
     assert res.status_code == 422
     res = await served.client.put("/ext/usage/prices", json={"models": {"m": {"input": -1}}})

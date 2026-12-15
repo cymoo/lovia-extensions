@@ -28,13 +28,15 @@ async def browser() -> AsyncIterator[Any]:
         await chromium.close()
 
 
-async def _open(browser: Any, url: str, scheme: str, locale: str = "zh-CN") -> Any:
+async def _open(browser: Any, served: Any, scheme: str, locale: str = "zh-CN") -> Any:
     context = await browser.new_context(
         color_scheme=scheme, locale=locale, viewport={"width": 1000, "height": 720}
     )
     page = await context.new_page()
     page.on("dialog", lambda dialog: dialog.accept())
-    await page.goto(f"{url}/?view=weixin", wait_until="domcontentloaded")
+    await page.goto(
+        f"{served.url}/?token={served.token}&view=weixin", wait_until="domcontentloaded"
+    )
     return page
 
 
@@ -53,12 +55,12 @@ async def test_the_page_connects_and_disconnects(
     browser: Any,
     scheme: str,
 ) -> None:
-    served = await lovia_web("weixin", "lovia_weixin:extension")
+    served = await lovia_web()
     (served.workspace.parent / "notes").mkdir()
     await served.client.post(
         "/api/workspaces", json={"path": str(served.workspace.parent / "notes")}
     )
-    page = await _open(browser, served.url, scheme)
+    page = await _open(browser, served, scheme)
     card = page.locator(".wx-card")
 
     # 1. Not connected.
@@ -152,7 +154,7 @@ async def test_the_page_connects_and_disconnects(
 
 
 async def test_the_page_in_english(lovia_web: Any, fake: FakeILink, browser: Any) -> None:
-    served = await lovia_web("weixin", "lovia_weixin:extension")
-    page = await _open(browser, served.url, "light", locale="en-US")
+    served = await lovia_web()
+    page = await _open(browser, served, "light", locale="en-US")
     await page.locator(".wx-card").get_by_role("button", name="Scan to connect").wait_for()
     await _shot(page, "1-disconnected-en")
