@@ -13,7 +13,6 @@ from lovia.testing import call, text
 
 playwright = pytest.importorskip("playwright.async_api")
 
-ENTRY = "lovia_themes:extension"
 PALETTES = ["folio", "tide", "contrast"]
 #: Their names on the page, by language: lovia's own first.
 NAMES = {
@@ -131,9 +130,9 @@ async def _pick(cards: Any, palette: str) -> None:
 async def test_a_palette_is_picked_in_appearance_and_default_gives_lovia_back(
     lovia_web: Any, browser: Any
 ) -> None:
-    served = await lovia_web("themes", ENTRY)
+    served = await lovia_web()
     page = await browser.new_page(viewport={"width": 1100, "height": 760}, locale="en-US")
-    await page.goto(served.url, wait_until="domcontentloaded")
+    await page.goto(f"{served.url}/?token={served.token}", wait_until="domcontentloaded")
     await page.evaluate("window.lovia.ready")
     own = await _tokens(page)
 
@@ -179,7 +178,7 @@ async def _seed(page: Any, served: Any, script: list[Any]) -> None:
 async def test_every_palette_reads(
     lovia_web: Any, script: list[Any], browser: Any, scheme: str
 ) -> None:
-    served = await lovia_web("themes", ENTRY)
+    served = await lovia_web()
     lang = "en" if scheme == "light" else "zh"
     context = await browser.new_context(
         color_scheme=scheme,
@@ -187,7 +186,7 @@ async def test_every_palette_reads(
         locale="en-US" if lang == "en" else "zh-CN",
     )
     page = await context.new_page()
-    await page.goto(served.url, wait_until="domcontentloaded")
+    await page.goto(f"{served.url}/?token={served.token}", wait_until="domcontentloaded")
     await page.evaluate("window.lovia.ready")
     await _seed(page, served, script)
 

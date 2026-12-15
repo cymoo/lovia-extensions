@@ -56,22 +56,20 @@ def wechats(monkeypatch: pytest.MonkeyPatch) -> list[bridge_module.WeChat]:
 
 @pytest.fixture
 async def served(
-    lovia_web: Callable[..., Any],
-    fake: FakeILink,
-    wechats: list[bridge_module.WeChat],
-    tmp_path: Path,
+    lovia_web: Callable[..., Any], fake: FakeILink, wechats: list[bridge_module.WeChat]
 ) -> Any:
     """lovia web with the extension, already bound to the owner's WeChat."""
     from fake_ilink import OWNER, TOKEN
 
     from lovia_weixin.store import Account, Store
 
-    data = tmp_path / "home" / "extensions" / "weixin" / "data"
-    data.mkdir(parents=True)
-    Store(data).save_account(
-        Account(token=TOKEN, bot_id="bot-1", base_url="https://bot.example.test", owner=OWNER)
-    )
-    return await lovia_web("weixin", "lovia_weixin:extension")
+    def bound(data: Path) -> None:
+        account = Account(
+            token=TOKEN, bot_id="bot-1", base_url="https://bot.example.test", owner=OWNER
+        )
+        Store(data).save_account(account)
+
+    return await lovia_web(prepare=bound)
 
 
 Until = Callable[..., Awaitable[Any]]

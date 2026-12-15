@@ -15,7 +15,6 @@ from lovia.testing import text
 playwright = pytest.importorskip("playwright.async_api")
 expect = playwright.expect
 
-ENTRY = "lovia_bookmarks:extension"
 #: The class lovia web gives a message it opened a chat at, for a moment.
 FLASH = re.compile(r"\blv-flash\b")
 
@@ -60,7 +59,7 @@ async def _chat(served: Any, script: list[Any], title: str, *turns: tuple[str, s
 async def test_bookmark_list_and_land(
     lovia_web: Any, script: list[Any], browser: Any, scheme: str, following: Any
 ) -> None:
-    served = await lovia_web("bookmarks", ENTRY)
+    served = await lovia_web()
     migrate = await _chat(
         served,
         script,
@@ -74,7 +73,9 @@ async def test_bookmark_list_and_land(
         color_scheme=scheme, locale="zh-CN", viewport={"width": 1100, "height": 760}
     )
     page = await context.new_page()
-    await page.goto(f"{served.url}/?session={gone}", wait_until="domcontentloaded")
+    await page.goto(
+        f"{served.url}/?token={served.token}&session={gone}", wait_until="domcontentloaded"
+    )
     users = page.locator('[data-part="turn"][data-role="user"]')
     replies = page.locator('[data-part="turn"][data-role="assistant"]')
     await replies.first.hover()
@@ -174,10 +175,12 @@ async def test_bookmark_list_and_land(
 
 
 async def test_empty_in_english(lovia_web: Any, script: list[Any], browser: Any) -> None:
-    served = await lovia_web("bookmarks", ENTRY)
+    served = await lovia_web()
     context = await browser.new_context(locale="en-US", viewport={"width": 1000, "height": 600})
     page = await context.new_page()
-    await page.goto(f"{served.url}/?view=bookmarks", wait_until="domcontentloaded")
+    await page.goto(
+        f"{served.url}/?token={served.token}&view=bookmarks", wait_until="domcontentloaded"
+    )
     view = page.locator('[data-part="view"]')
     await expect(view.get_by_role("heading", name="Saved messages show up here")).to_be_visible()
     await expect(page.get_by_role("link", name="Bookmarks")).to_be_visible()

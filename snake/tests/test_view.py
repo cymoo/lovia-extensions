@@ -25,7 +25,7 @@ def browser() -> Iterator[Any]:
         chromium.close()
 
 
-def _open(browser: Any, url: str, scheme: str = "light", **options: Any) -> Any:
+def _open(browser: Any, served: Any, scheme: str = "light", **options: Any) -> Any:
     options.setdefault("viewport", {"width": 1100, "height": 760})
     options.setdefault("locale", "en-US")
     context = browser.new_context(color_scheme=scheme, **options)
@@ -34,7 +34,7 @@ def _open(browser: Any, url: str, scheme: str = "light", **options: Any) -> Any:
     errors: list[str] = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.errors = errors
-    page.goto(f"{url}/?view=snake", wait_until="domcontentloaded")
+    page.goto(f"{served.url}/?token={served.token}&view=snake", wait_until="domcontentloaded")
     page.locator(".snake canvas").wait_for()
     return page
 
@@ -53,8 +53,8 @@ def _until(page: Any, state: str, timeout: float = 5000) -> None:
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_play_pause_and_the_assistant_finishing(browser: Any, url: str, scheme: str) -> None:
-    page = _open(browser, url, scheme)
+def test_play_pause_and_the_assistant_finishing(browser: Any, served: Any, scheme: str) -> None:
+    page = _open(browser, served, scheme)
     page.get_by_role("link", name="Snake").wait_for()
     _until(page, "ready")
     assert _status(page) == "Press an arrow key or Space to start"
@@ -74,7 +74,13 @@ def test_play_pause_and_the_assistant_finishing(browser: Any, url: str, scheme: 
     # A run finishing pauses the game and says so; the button opens its chat.
     page.keyboard.press("ArrowDown")
     _until(page, "running")
-    answer = httpx.post(f"{url}/api/chat", json={"message": "hi"}, timeout=30, trust_env=False)
+    answer = httpx.post(
+        f"{served.url}/api/chat",
+        json={"message": "hi"},
+        headers={"Authorization": f"Bearer {served.token}"},
+        timeout=30,
+        trust_env=False,
+    )
     assert answer.status_code == 200, answer.text
     _until(page, "notice")
     assert "The assistant is done" in _status(page)
@@ -89,8 +95,8 @@ def test_play_pause_and_the_assistant_finishing(browser: Any, url: str, scheme: 
     assert page.errors == []
 
 
-def test_closing_the_view_or_hiding_the_tab_pauses(browser: Any, url: str) -> None:
-    page = _open(browser, url)
+def test_closing_the_view_or_hiding_the_tab_pauses(browser: Any, served: Any) -> None:
+    page = _open(browser, served)
     page.keyboard.press("ArrowUp")
     _until(page, "running")
     page.evaluate("lovia.closeView()")
@@ -109,8 +115,8 @@ def test_closing_the_view_or_hiding_the_tab_pauses(browser: Any, url: str) -> No
     assert page.errors == []
 
 
-def test_the_walls_end_it_and_enter_plays_again(browser: Any, url: str) -> None:
-    page = _open(browser, url)
+def test_the_walls_end_it_and_enter_plays_again(browser: Any, served: Any) -> None:
+    page = _open(browser, served)
     page.keyboard.press("Space")  # to the right: 20 steps to the wall
     _until(page, "over")
     assert _status(page).split("\n") == ["Game over", "Press Enter or R to play again"]
@@ -121,9 +127,9 @@ def test_the_walls_end_it_and_enter_plays_again(browser: Any, url: str) -> None:
     assert page.errors == []
 
 
-def test_a_drag_steers_and_a_click_starts(browser: Any, url: str) -> None:
+def test_a_drag_steers_and_a_click_starts(browser: Any, served: Any) -> None:
     # Heading up, the wall is 8 steps away; to the right, 20.
-    page = _open(browser, url)
+    page = _open(browser, served)
     box = page.locator(".snake canvas").bounding_box()
     x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
     page.mouse.move(x, y)
@@ -141,10 +147,10 @@ def test_a_drag_steers_and_a_click_starts(browser: Any, url: str) -> None:
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_on_a_phone(browser: Any, url: str, scheme: str) -> None:
+def test_on_a_phone(browser: Any, served: Any, scheme: str) -> None:
     page = _open(
         browser,
-        url,
+        served,
         scheme,
         viewport={"width": 390, "height": 800},
         is_mobile=True,

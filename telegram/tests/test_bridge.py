@@ -9,7 +9,6 @@ import base64
 import json
 import logging
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -17,7 +16,6 @@ from fake_bot import OWNER, STRANGER, TOKEN, FakeBot
 from lovia.testing import call, text
 
 from lovia_telegram.bridge import Bridge
-from lovia_telegram.store import Account, Store
 
 PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
@@ -74,7 +72,7 @@ async def test_a_token_pairs_with_the_first_who_sends_the_code(
     assert [c["command"] for c in fake.commands or []] == ["new", "stop", "help"]
 
     # The token sits in a file only the owner reads, and nowhere else.
-    data = served.home / "extensions" / "telegram" / "data"
+    data = served.data
     assert (data / "account.json").stat().st_mode & 0o777 == 0o600
     assert TOKEN not in json.dumps(await _status(served))
 
@@ -567,13 +565,10 @@ async def test_a_bad_update_does_not_stop_the_loop(
 
 
 async def test_a_webhook_is_cleared(
-    lovia_web: Callable[..., Any], fake: FakeBot, tmp_path: Path, script: list[Any], until: Any
+    lovia_web: Callable[..., Any], paired: Any, fake: FakeBot, script: list[Any], until: Any
 ) -> None:
-    data = tmp_path / "home" / "extensions" / "telegram" / "data"
-    data.mkdir(parents=True)
-    Store(data).save_account(Account(TOKEN, fake.bot_id, fake.username, owner=OWNER))
     fake.webhook = True
-    await lovia_web()
+    await lovia_web(prepare=paired)
     script.append(text("polled"))
     fake.says("hi")
     await until(lambda: fake.texts() == ["polled"])

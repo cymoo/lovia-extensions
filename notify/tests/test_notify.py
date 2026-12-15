@@ -13,14 +13,14 @@ from lovia.testing import call, text
 
 
 async def _start(lovia_web: Any, until: Any) -> Any:
-    served = await lovia_web("notify", "lovia_notify:extension")
+    served = await lovia_web()
     rows = {row["id"]: row for row in (await served.client.get("/api/extensions")).json()}
     assert rows["notify"]["status"] == "running", rows
 
     async def watching() -> bool:
         return (await served.client.get("/ext/notify/settings")).json()["watching"]
 
-    for _ in range(200):  # the watcher backs off until the server listens
+    for _ in range(200):  # the watcher connects a moment after the start
         if await watching():
             break
         await asyncio.sleep(0.05)
@@ -71,10 +71,7 @@ async def test_a_finished_run_reaches_every_channel(
     session = await _chat(served, "Plan my week")
     await until(lambda: push.ntfy and push.bark and push.webhook)
     link = f"http://192.168.1.5:5683/?session={session}"
-    # The chat's title: the first message's words, or the model's title if
-    # it landed first.
-    title = push.webhook[0]["title"]
-    assert title in ("Plan my week", "A title")
+    title = "Plan my week"  # the chat's title: its first message's words
 
     assert push.ntfy == [
         {"topic": "lovia-test", "title": title, "message": "Here is the plan", "click": link}
@@ -320,7 +317,7 @@ async def test_secrets_are_masked_and_kept_private(served: Any, push: Any) -> No
     page = (await served.client.get("/ext/notify/settings")).text
     assert "tk_secret" not in page and "barkkey" not in page and "/hook" not in page
 
-    saved = served.home / "extensions" / "notify" / "data" / "settings.json"
+    saved = served.data / "settings.json"
     assert stat.S_IMODE(saved.stat().st_mode) == 0o600
     # A secret left out keeps the saved one; "" clears it.
     keep = _settings(push, ntfy={"token": None}, bark={"key": None}, webhook={"url": None})

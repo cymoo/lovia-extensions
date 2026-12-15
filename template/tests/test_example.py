@@ -9,7 +9,7 @@ async def test_the_assistant_takes_a_note_and_the_page_lists_it(
     lovia_web: Any, script: list[Any]
 ) -> None:
     # A real `lovia web` with this one extension; the model is scripted.
-    served = await lovia_web("example", "lovia_example:extension")
+    served = await lovia_web()
     rows = {row["id"]: row for row in (await served.client.get("/api/extensions")).json()}
     assert rows["example"]["status"] == "running", rows
 

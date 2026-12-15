@@ -41,7 +41,7 @@ async def _chat(served: Any) -> str:
 async def test_the_routes_log_in_over_http(
     lovia_web: Callable[..., Any], fake: FakeILink, script: list[Any], until: Any
 ) -> None:
-    served = await lovia_web("weixin", "lovia_weixin:extension")
+    served = await lovia_web()
     get = served.client.get
     rows = {row["id"]: row for row in (await get("/api/extensions")).json()}
     assert rows["weixin"]["status"] == "running", rows
@@ -403,7 +403,7 @@ async def test_a_restart_replays_nothing(
     first = await _chat(served)
 
     fake.cursors.clear()
-    again = await lovia_web("weixin", "lovia_weixin:extension")
+    again = await lovia_web()
     await until(lambda: fake.cursors)
     assert fake.cursors[0] == "1"
     assert fake.notified[:3] == ["start", "stop", "start"]

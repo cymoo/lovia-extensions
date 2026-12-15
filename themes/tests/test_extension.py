@@ -26,7 +26,7 @@ def test_dark_sets_again_every_colour_light_sets() -> None:
 
 
 async def test_the_page_links_the_sheet_and_imports_the_script(lovia_web: Any) -> None:
-    served = await lovia_web("themes", "lovia_themes:extension")
+    served = await lovia_web()
     rows = {row["id"]: row for row in (await served.client.get("/api/extensions")).json()}
     assert rows["themes"]["status"] == "running", rows
     assert "/ext/themes/static/themes.css" in (await served.client.get("/")).text
