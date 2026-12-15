@@ -4,7 +4,7 @@ from pathlib import Path
 
 import lovia
 import pytest
-from lovia.exceptions import UserError
+from lovia import UserError
 
 import lovia_telegram
 
@@ -26,6 +26,13 @@ _NEEDED = ".".join(map(str, lovia_telegram.REQUIRES_LOVIA))
 def test_this_lovia_and_newer_pass(monkeypatch: pytest.MonkeyPatch, version: str) -> None:
     monkeypatch.setattr(lovia, "__version__", version)
     lovia_telegram._check_lovia()
+
+
+async def test_the_bots_client_takes_lovias_network_settings() -> None:
+    from lovia_telegram.bridge import new_http_client
+
+    async with new_http_client() as client:
+        assert client.timeout.connect == 15.0
 
 
 def test_the_package_lists_no_lovia() -> None:

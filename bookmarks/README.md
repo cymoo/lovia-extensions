@@ -17,7 +17,7 @@ In lovia web, **Settings → Extensions**, install from
 https://github.com/cymoo/lovia-extensions/tree/main/bookmarks
 ```
 
-then restart `lovia web`. It needs lovia 0.9.462 or newer.
+then restart `lovia web`. It needs lovia 0.9.492 or newer.
 
 ## The page
 

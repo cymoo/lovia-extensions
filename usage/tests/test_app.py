@@ -8,7 +8,7 @@ import dataclasses
 from typing import Any
 
 import pytest
-from lovia.messages import Usage
+from lovia import Usage
 from lovia.testing import ScriptedProvider, call, text
 
 
@@ -114,7 +114,7 @@ async def test_a_bad_period_is_refused(lovia_web: Any, script: list[Any]) -> Non
 
 def test_an_older_lovia_is_refused_with_the_version(monkeypatch: pytest.MonkeyPatch) -> None:
     import lovia
-    from lovia.exceptions import UserError
+    from lovia import UserError
 
     import lovia_usage
 

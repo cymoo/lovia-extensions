@@ -143,12 +143,12 @@ class Watcher:
         try:
             async for event, data in self.ctx.events():
                 try:
-                    if event == "connected":
+                    if event == "open":
                         self.watching = True
                         # After subscribing, so nothing slips in between;
                         # what the stream says meanwhile waits in it.
                         await self._seed()
-                    elif event == "disconnected":
+                    elif event == "close":
                         self.watching = False
                     else:
                         self._on(event, data)

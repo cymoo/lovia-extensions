@@ -11,8 +11,7 @@ from typing import Annotated, Any
 
 import httpx
 from fastapi import APIRouter, HTTPException
-from lovia import Agent, RunContext, ToolError, tool
-from lovia.exceptions import UserError
+from lovia import Agent, RunContext, ToolError, UserError, tool
 from lovia.plugins import PluginInstance
 from lovia.web.extensions import Extension, ExtensionContext
 from lovia.workspace import path_permission
