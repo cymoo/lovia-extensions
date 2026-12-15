@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import lovia
 import pytest
-from lovia.exceptions import UserError
+from lovia import UserError
 
 import lovia_weixin
 

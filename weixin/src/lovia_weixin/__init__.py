@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from lovia.web.extensions import Extension, ExtensionContext
 
-__version__ = "0.2.4"
+__version__ = "0.2.5"
 
 #: The first lovia whose extensions this one is written against: it has
 #: ``lovia.web.bridge`` with a folder for new chats, Settings → Extensions
@@ -22,7 +22,7 @@ REQUIRES_LOVIA = (0, 9, 478)
 
 def _check_lovia() -> None:
     import lovia
-    from lovia.exceptions import UserError
+    from lovia import UserError
 
     found = tuple(int(n) for n in re.findall(r"\d+", lovia.__version__)[:3])
     if found < REQUIRES_LOVIA:

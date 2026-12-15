@@ -11,8 +11,9 @@ import pytest
 def following() -> Callable[..., Any]:
     """``await following(served, session_id)``: retitles that chat, which has a
     bookmark, until the stored bookmark takes the title: the extension follows
-    lovia's events. It subscribes a moment after the server starts, and a
-    rewind before then would go unheard. Returns the title."""
+    lovia's events. It subscribes a moment after the server starts: past
+    this, a rewind is heard as an event, not found by the recheck at ``open``.
+    Returns the title."""
 
     async def wait(served: Any, session_id: str) -> str:
         for n in range(200):

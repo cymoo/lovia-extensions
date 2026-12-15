@@ -260,7 +260,7 @@ def build_router(store: Store, api: Any) -> APIRouter:
 
 def on_event(store: Store, event: str, data: dict[str, Any]) -> None:
     """Keep what the page shows of a chat current."""
-    if event == "connected":
+    if event == "open":
         # The events replay nothing: read each title again, once.
         store.doubt_chats()
     elif event in ("session_retitled", "session_created") and data.get("session_id"):

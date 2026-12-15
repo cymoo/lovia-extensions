@@ -240,9 +240,31 @@ async def test_a_background_task_gets_neither_the_tools_nor_their_instructions(
     assert [p.name for p in child.plugins] == ["user-todos"]
 
 
+async def test_each_open_of_the_events_reads_the_titles_again(tmp_path: Any) -> None:
+    from lovia_todos.app import follow_events
+    from lovia_todos.store import Store
+
+    store = Store(tmp_path / "todos.json")
+    store.note("a", session_id="s1")
+    store.retitle("s1", "预算")
+    assert store.unknown_chats() == []
+
+    async def events() -> Any:
+        yield "open", {}
+        assert store.unknown_chats() == ["s1"]
+        yield "session_retitled", {"session_id": "s1", "title": "预算"}
+        assert store.unknown_chats() == []
+        yield "close", {}
+        assert store.unknown_chats() == []
+        yield "open", {}  # reconnected: what was missed meanwhile is read again
+
+    await follow_events(store, events())
+    assert store.unknown_chats() == ["s1"]
+
+
 def test_an_older_lovia_is_refused_with_the_version(monkeypatch: pytest.MonkeyPatch) -> None:
     import lovia
-    from lovia.exceptions import UserError
+    from lovia import UserError
 
     import lovia_todos
 

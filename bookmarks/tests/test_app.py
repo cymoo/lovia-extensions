@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 from typing import Any
 
+import httpx
 from lovia.testing import text
 
-from lovia_bookmarks.app import excerpt
+from lovia_bookmarks.app import excerpt, follow_events
 from lovia_bookmarks.store import Store
 
 ENTRY = "lovia_bookmarks:extension"
@@ -123,6 +125,41 @@ def test_excerpt() -> None:
     )
     long = excerpt("word " * 200)
     assert len(long) == 280 and long.endswith("…")
+
+
+async def test_each_open_rechecks_what_a_rewind_cut_unheard(tmp_path: Any) -> None:
+    store = Store(tmp_path / "b.json")
+
+    def mark(session_id: str) -> Any:
+        return store.add(
+            session_id=session_id, ref="r:0", role="user", run="r", index=0, excerpt="x"
+        )
+
+    kept, cut, deleted = mark("kept"), mark("cut"), mark("deleted")
+    held = [{"role": "user", "at": {"run": "r", "first": 0, "last": 0}}]
+    chats: dict[str, list[dict[str, Any]]] = {"kept": held, "cut": []}
+
+    def answer_api(request: httpx.Request) -> httpx.Response:
+        session_id = request.url.path.rsplit("/", 1)[-1]
+        if session_id not in chats:
+            return httpx.Response(404)
+        return httpx.Response(200, json={"id": session_id, "entries": chats[session_id]})
+
+    def lost() -> set[str]:
+        return {b.id for b in store.all() if b.lost}
+
+    async def events() -> Any:
+        yield "open", {}
+        assert lost() == {cut.id}  # a deleted chat's are not lost: the listing says so
+        yield "close", {}
+        chats["kept"] = []  # rewound while nothing was heard
+        yield "open", {}
+
+    async with httpx.AsyncClient(
+        base_url="http://lovia", transport=httpx.MockTransport(answer_api)
+    ) as api:
+        await follow_events(store, SimpleNamespace(api=api, events=events))  # type: ignore[arg-type]
+    assert lost() == {cut.id, kept.id} and deleted.id not in lost()
 
 
 def test_store_survives_a_restart(tmp_path: Any) -> None:

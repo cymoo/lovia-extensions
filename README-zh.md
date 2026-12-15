@@ -51,7 +51,7 @@ pyproject.toml         整个仓库的 pytest 和 ruff 配置
 - **不要把 `lovia`、`httpx`、`pydantic`、`fastapi` 列为依赖。** lovia 用
   `pip install --target` 装扩展，列了就会在旁边多装一份。只列 lovia 没有的；
   需要更新的 lovia 时，在 entry point 里检查 `lovia.__version__`，抛
-  `lovia.exceptions.UserError`，在 `hint` 里写明需要的版本。
+  `lovia.UserError`，在 `hint` 里写明需要的版本。
 - 数据都放在 `ctx.data`。通过 `ctx.api`（lovia 的 HTTP API）和 `window.lovia`
   （页面）使用 lovia，不要碰它的内部。
 - 页面用 lovia 的 `--lv-…` 变量，这样明暗主题都跟得上；按钮、输入框和开关用它的

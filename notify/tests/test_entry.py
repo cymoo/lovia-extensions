@@ -1,14 +1,19 @@
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
+import httpx
 import lovia
 import pytest
-from lovia.exceptions import UserError
+from lovia import UserError
 
 import lovia_notify
-from lovia_notify.store import mask
-from lovia_notify.watch import answer, first_line
+from lovia_notify.channels import Notice
+from lovia_notify.store import Ntfy, Settings, Store, mask
+from lovia_notify.watch import Watcher, answer, first_line
 
 _NEEDED = ".".join(map(str, lovia_notify.REQUIRES_LOVIA))
 
@@ -58,3 +63,48 @@ def test_a_secret_is_masked_to_a_hint() -> None:
     assert mask("short") == "••••"
     assert mask("abcdefghijkl") == "••••ijkl"
     assert mask("https://open.feishu.cn/open-apis/bot/v2/hook/abc") == "https://open.feishu.cn/…"
+
+
+async def test_a_reopened_stream_seeds_again_and_tells_what_waits_now(tmp_path: Path) -> None:
+    """What a run waits on at the first ``open`` is not news; a call it
+    started waiting on while the stream was closed is, at the next ``open``."""
+
+    def waits(call_id: str) -> dict[str, Any]:
+        return {"id": call_id, "kind": "approval", "name": "shell", "arguments": "{}"}
+
+    run = {"run_id": "r1", "session_id": "s1", "started_at": 1.0, "waits_on": waits("c1")}
+
+    def answer_api(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/runs":
+            return httpx.Response(200, json=[run])
+        if request.url.path == "/api/sessions":
+            return httpx.Response(200, json=[{"id": "s1", "title": "Deploy", "parent_id": None}])
+        return httpx.Response(404)
+
+    store = Store(tmp_path)
+    store.settings = Settings(min_seconds=0, ntfy=Ntfy(on=True, topic="t"))
+    sent: list[Notice] = []
+    told = asyncio.Event()
+
+    async def send(notice: Notice) -> None:
+        sent.append(notice)
+        told.set()
+
+    async def events() -> Any:
+        yield "open", {}
+        assert watcher.watching and not sent  # seeded: c1 was waiting already
+        yield "close", {}
+        assert not watcher.watching
+        run["waits_on"] = waits("c2")  # meanwhile, unheard
+        yield "open", {}
+        assert watcher.watching
+        await told.wait()
+
+    async with httpx.AsyncClient(
+        base_url="http://lovia", transport=httpx.MockTransport(answer_api)
+    ) as api:
+        watcher = Watcher(SimpleNamespace(api=api, events=events), store, send)  # type: ignore[arg-type]
+        await asyncio.wait_for(watcher.run(), 5)
+
+    assert [(n.event, n.title, n.chat_id) for n in sent] == [("waiting", "Deploy", "s1")]
+    assert not watcher.watching

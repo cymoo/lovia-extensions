@@ -12,15 +12,15 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from lovia.web.extensions import Extension, ExtensionContext
 
-__version__ = "0.1.8"
+__version__ = "0.1.9"
 
-#: The first lovia with ``ctx.events()``.
-REQUIRES_LOVIA = (0, 9, 462)
+#: The first lovia whose ``ctx.events()`` says ``open`` at each (re)connection.
+REQUIRES_LOVIA = (0, 9, 492)
 
 
 def _check_lovia() -> None:
     import lovia
-    from lovia.exceptions import UserError
+    from lovia import UserError
 
     found = tuple(int(n) for n in re.findall(r"\d+", lovia.__version__)[:3])
     if found < REQUIRES_LOVIA:

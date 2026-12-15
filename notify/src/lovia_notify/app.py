@@ -12,7 +12,7 @@ from typing import Any
 
 import httpx
 from fastapi import APIRouter, FastAPI, HTTPException
-from lovia.http_config import client_options
+from lovia import client_options
 from lovia.web.extensions import Extension, ExtensionContext
 from pydantic import BaseModel
 

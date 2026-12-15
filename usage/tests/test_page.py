@@ -18,7 +18,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
-from lovia.messages import Usage
+from lovia import Usage
 from lovia.testing import ScriptedProvider, text
 
 playwright = pytest.importorskip("playwright.async_api")

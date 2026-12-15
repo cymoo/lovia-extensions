@@ -58,7 +58,7 @@ Copy [`template/`](template/) and follow its README. The rules that matter:
   lovia installs an extension with `pip install --target`, which would put a
   second copy beside it. List only what lovia lacks; if you need a newer
   lovia, check `lovia.__version__` in the entry point and raise
-  `lovia.exceptions.UserError` with a `hint` naming the version.
+  `lovia.UserError` with a `hint` naming the version.
 - Keep everything in `ctx.data`. Reach lovia through `ctx.api` (its HTTP API)
   and `window.lovia` (the page), not its internals.
 - On the page, use lovia's `--lv-…` tokens, so it follows light and dark,

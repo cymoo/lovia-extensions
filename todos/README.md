@@ -17,7 +17,7 @@ In lovia web, **Settings → Extensions**, install from
 https://github.com/cymoo/lovia-extensions/tree/main/todos
 ```
 
-then restart `lovia web`. It needs lovia 0.9.462 or newer.
+then restart `lovia web`. It needs lovia 0.9.492 or newer.
 
 ## How to-dos are captured
 
@@ -85,7 +85,7 @@ of the chats are read from your own lovia server.
 ## Development
 
 ```bash
-pip install -e todos pytest pytest-asyncio playwright   # beside lovia[web] 0.9.462+
+pip install -e todos pytest pytest-asyncio playwright   # beside lovia[web] 0.9.492+
 pytest todos                                             # TODOS_SHOTS=<dir> keeps screenshots
 ```
 

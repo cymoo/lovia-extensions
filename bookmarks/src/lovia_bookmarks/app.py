@@ -155,10 +155,23 @@ async def rewound(store: Store, api: Any, session_id: str) -> None:
         store.lose({b.id for b in kept if not holds(entries, b.run, b.index)})
 
 
+async def recheck(store: Store, api: Any) -> None:
+    """The events replay nothing: what a rewind cut while none were heard,
+    from every chat that has a bookmark still in it."""
+    for session_id in sorted({b.session_id for b in store.all() if not b.lost}):
+        try:
+            await rewound(store, api, session_id)
+        except Exception as exc:  # a deleted chat, at every start: the listing says so
+            log.debug("recheck of chat %s: %s", session_id, exc)
+
+
 async def follow_events(store: Store, ctx: ExtensionContext) -> None:
     """Rewinds and new titles, from ``ctx.events()``, for as long as the
     server runs, whether or not a page is open."""
     async for event, data in ctx.events():
+        if event == "open":  # (re)connected
+            await recheck(store, ctx.api)
+            continue
         session_id = data.get("session_id")
         if not isinstance(session_id, str):
             continue

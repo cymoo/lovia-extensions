@@ -9,7 +9,7 @@ import lovia
 import lovia_snake
 import pytest
 from fastapi.testclient import TestClient
-from lovia.exceptions import UserError
+from lovia import UserError
 
 STATIC = Path(lovia_snake.__file__).parent / "static"
 

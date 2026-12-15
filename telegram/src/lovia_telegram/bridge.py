@@ -69,7 +69,7 @@ _CLOSED = {
 def new_http_client() -> httpx.AsyncClient:
     """The client for Telegram's servers, through lovia's own proxy and TLS
     settings; tests put a fake behind it."""
-    from lovia.http_config import client_options
+    from lovia import client_options
 
     return httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=15.0), **client_options())
 
