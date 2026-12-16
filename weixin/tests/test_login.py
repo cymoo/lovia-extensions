@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import stat
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -157,16 +158,26 @@ async def test_minus_14_pauses_then_resumes(fake: FakeILink, wechat: WeChat, unt
 
 
 async def test_errors_back_off_and_the_loop_goes_on(
-    fake: FakeILink, wechat: WeChat, until: Any
+    fake: FakeILink, wechat: WeChat, until: Any, caplog: pytest.LogCaptureFixture
 ) -> None:
     await wechat.start_login()
     fake.scan()
     await until(lambda: state(wechat) == "connected")
+    caplog.set_level(logging.DEBUG, logger="lovia_weixin")
     fake.update_errors += [{"ret": -1}, {"ret": 5}, {"errcode": 7}, {"ret": -1}]
     await until(lambda: not fake.update_errors)
     polled = len(fake.calls("/getupdates"))
     await until(lambda: len(fake.calls("/getupdates")) > polled)
     assert state(wechat) == "connected"
+    # One line when the outage starts, one when it ends; the rest is debug.
+    await until(lambda: "getupdates works again" in caplog.messages)
+    polls = [r for r in caplog.records if r.getMessage().startswith("getupdates")]
+    loud = [r.getMessage() for r in polls if r.levelno >= logging.WARNING]
+    assert loud == [
+        "getupdates failed, retrying until it works: ret=-1 errcode=0",
+        "getupdates works again",
+    ]
+    assert len(polls) == 5
 
 
 async def test_a_restart_resumes_from_the_saved_cursor(

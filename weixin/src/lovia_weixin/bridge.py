@@ -409,6 +409,7 @@ class WeChat:
         link = self._link()
         timeout = ilink.LONG_POLL_TIMEOUT
         failures = 0
+        down = False  # an outage is logged once, when it starts and when it ends
         while True:
             try:
                 found = await link.get_updates(state.cursor, timeout=timeout)
@@ -429,18 +430,21 @@ class WeChat:
                 continue
             if ret or errcode:
                 failures += 1
-                log.warning(
-                    "getupdates failed: ret=%s errcode=%s %s",
-                    ret,
-                    errcode,
-                    found.get("errmsg") or "",
-                )
+                detail = f"ret={ret} errcode={errcode} {found.get('errmsg') or ''}".rstrip()
+                if down:
+                    log.debug("getupdates failed: %s", detail)
+                else:
+                    log.warning("getupdates failed, retrying until it works: %s", detail)
+                    down = True
                 if failures >= 3:
                     failures = 0
                     await asyncio.sleep(self.backoff_delay)
                 else:
                     await asyncio.sleep(self.retry_delay)
                 continue
+            if down:
+                log.warning("getupdates works again")
+                down = False
             failures = 0
             cursor = found.get("get_updates_buf")
             if isinstance(cursor, str) and cursor and cursor != state.cursor:
