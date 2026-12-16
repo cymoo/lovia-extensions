@@ -4,7 +4,8 @@
 
 WeChat for [lovia web](https://github.com/cymoo/lovia): talk to your assistant
 from a WeChat chat. It uses WeChat's own ClawBot plugin (the iLink bot API):
-no public address, no third-party relay. **Status: beta.**
+no public address, no third-party relay. That API is WeChat's and may change
+without notice; see [Not verified](#not-verified).
 
 ## Install
 

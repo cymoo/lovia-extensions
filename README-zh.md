@@ -3,22 +3,22 @@
 [English](README.md)
 
 [lovia web](https://github.com/cymoo/lovia) 的官方扩展。扩展是一个 Python 包，
-可以加页面、给助手加工具，或者接入一个聊天应用。扩展在 lovia 里还是 **beta**，可能会变。
+可以加页面、给助手加工具，或者接入一个聊天应用。
 
 扩展以 lovia 自身的身份运行，lovia 能碰到的它都能碰到：只装你信任的。
 
 ## 目录
 
-| 扩展 | 做什么 | 安装 | 状态 |
-| --- | --- | --- | --- |
-| [weixin](weixin/README-zh.md) | 在微信里和助手聊天（ClawBot / iLink）：收文字、语音、图片、文件；发回答、审批、文件 | `lovia-weixin` | Beta |
-| [snake](snake/README-zh.md) | 等助手干活时玩的贪吃蛇；一轮跑完会暂停并提醒你。移植自 Pi 的示例 | `lovia-snake` | Beta |
-| [todos](todos/README-zh.md) | 一页看全你在各个对话里说过要做的事：助手边聊边记；可勾掉、改、手动加，点一下回到说这话的地方 | `lovia-todos` | Beta |
-| [telegram](telegram/README-zh.md) | 用你自己的机器人在 Telegram 里和助手聊天：流式回答、审批按钮，图片、文件、语音双向收发 | `lovia-telegram` | Beta |
-| [bookmarks](bookmarks/README-zh.md) | 收藏任意一条消息，你的或助手的；一页列出全部，点一下回到那条消息 | `lovia-bookmarks` | Beta |
-| [themes](themes/README-zh.md) | 三套完整配色，浅色深色各一版：书页（暖纸）、潮汐（深海蓝）、高对比（AAA 级文字）；在设置 → 外观里挑选 | `lovia-themes` | Beta |
-| [usage](usage/README-zh.md) | 助手用了多少 token：按天、按模型、按对话，按你填的价格算费用 | `lovia-usage` | Beta |
-| [notify](notify/README-zh.md) | 回答好了、运行出错、助手在等你时推送到手机，经 ntfy、Bark 或 Webhook | `lovia-notify` | Beta |
+| 扩展 | 做什么 | 安装 |
+| --- | --- | --- |
+| [weixin](weixin/README-zh.md) | 在微信里和助手聊天（ClawBot / iLink）：收文字、语音、图片、文件；发回答、审批、文件 | `lovia-weixin` |
+| [snake](snake/README-zh.md) | 等助手干活时玩的贪吃蛇；一轮跑完会暂停并提醒你。移植自 Pi 的示例 | `lovia-snake` |
+| [todos](todos/README-zh.md) | 一页看全你在各个对话里说过要做的事：助手边聊边记；可勾掉、改、手动加，点一下回到说这话的地方 | `lovia-todos` |
+| [telegram](telegram/README-zh.md) | 用你自己的机器人在 Telegram 里和助手聊天：流式回答、审批按钮，图片、文件、语音双向收发 | `lovia-telegram` |
+| [bookmarks](bookmarks/README-zh.md) | 收藏任意一条消息，你的或助手的；一页列出全部，点一下回到那条消息 | `lovia-bookmarks` |
+| [themes](themes/README-zh.md) | 三套完整配色，浅色深色各一版：书页（暖纸）、潮汐（深海蓝）、高对比（AAA 级文字）；在设置 → 外观里挑选 | `lovia-themes` |
+| [usage](usage/README-zh.md) | 助手用了多少 token：按天、按模型、按对话，按你填的价格算费用 | `lovia-usage` |
+| [notify](notify/README-zh.md) | 回答好了、运行出错、助手在等你时推送到手机，经 ntfy、Bark 或 Webhook | `lovia-notify` |
 
 **安装：** 在 `lovia web`（0.9.475 及以后）里打开 设置 → 扩展，还没装的都列在
 **官方扩展**下面，点**安装**就从 PyPI 装好，然后重启 `lovia web`。更早的 lovia

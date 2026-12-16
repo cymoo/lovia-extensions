@@ -4,23 +4,23 @@
 
 The official extensions for [lovia web](https://github.com/cymoo/lovia).
 An extension is a Python package that adds pages, gives the assistant tools,
-or connects a chat app. Extensions are **beta** in lovia and may still change.
+or connects a chat app.
 
 An extension runs as lovia itself, with everything lovia can reach: install
 only ones you trust.
 
 ## Catalog
 
-| Extension | What it does | Install | Status |
-| --- | --- | --- | --- |
-| [weixin](weixin/) | Talk to the assistant from WeChat (ClawBot / iLink): text, voice, images and files in; answers, approvals and files out | `lovia-weixin` | Beta |
-| [snake](snake/) | Snake to play while the assistant works; pauses and tells you when a run finishes. Ported from Pi's example | `lovia-snake` | Beta |
-| [todos](todos/) | One page for the things you said you'd do, in any chat: the assistant notes them as you talk; tick, edit, add, and jump back to where you said it | `lovia-todos` | Beta |
-| [telegram](telegram/) | Talk to the assistant from Telegram through your own bot: streamed answers, approval buttons, images, files and voice both ways | `lovia-telegram` | Beta |
-| [bookmarks](bookmarks/) | Bookmark any message, yours or the assistant's; one page lists them, and a click lands back on the message | `lovia-bookmarks` | Beta |
-| [themes](themes/) | Three whole colour themes, light and dark: Folio (warm paper), Tide (deep sea-blue), Contrast (AAA text); pick one in Settings → Appearance | `lovia-themes` | Beta |
-| [usage](usage/) | How many tokens the assistant used: by day, model and chat, with costs from prices you enter | `lovia-usage` | Beta |
-| [notify](notify/) | A phone notification when a reply is ready, a run failed or the assistant waits for you, through ntfy, Bark or a webhook | `lovia-notify` | Beta |
+| Extension | What it does | Install |
+| --- | --- | --- |
+| [weixin](weixin/) | Talk to the assistant from WeChat (ClawBot / iLink): text, voice, images and files in; answers, approvals and files out | `lovia-weixin` |
+| [snake](snake/) | Snake to play while the assistant works; pauses and tells you when a run finishes. Ported from Pi's example | `lovia-snake` |
+| [todos](todos/) | One page for the things you said you'd do, in any chat: the assistant notes them as you talk; tick, edit, add, and jump back to where you said it | `lovia-todos` |
+| [telegram](telegram/) | Talk to the assistant from Telegram through your own bot: streamed answers, approval buttons, images, files and voice both ways | `lovia-telegram` |
+| [bookmarks](bookmarks/) | Bookmark any message, yours or the assistant's; one page lists them, and a click lands back on the message | `lovia-bookmarks` |
+| [themes](themes/) | Three whole colour themes, light and dark: Folio (warm paper), Tide (deep sea-blue), Contrast (AAA text); pick one in Settings → Appearance | `lovia-themes` |
+| [usage](usage/) | How many tokens the assistant used: by day, model and chat, with costs from prices you enter | `lovia-usage` |
+| [notify](notify/) | A phone notification when a reply is ready, a run failed or the assistant waits for you, through ntfy, Bark or a webhook | `lovia-notify` |
 
 **To install one:** in `lovia web` (0.9.475 or later), open Settings →
 Extensions: the ones not installed yet are listed under **Official
