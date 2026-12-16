@@ -68,8 +68,8 @@ repository's `pyproject.toml` has them), add its package to `known-first-party` 
   extension, an older lovia ignores it.
 - Keep everything in `ctx.data`. Reach lovia through `ctx.api` (its HTTP API)
   and `window.lovia` (the page), not its internals. On the page, call the
-  API with `lovia.fetch`: it carries the browser's pairing, a bare `fetch`
-  doesn't.
+  API with `lovia.fetch`: it adds the path prefix lovia is served under and
+  hands a `401` to the page's sign-in; a bare `fetch` does neither.
 - On the page, use lovia's `--lv-…` tokens, so it follows light and dark,
   and its [form controls](https://github.com/cymoo/lovia/blob/main/docs/en/web-extensions.md#form-controls)
   (`lv-btn`, `lv-input`, `lv-switch`) for buttons, fields and switches.

@@ -59,8 +59,8 @@ pyproject.toml         整个仓库的 pytest 和 ruff 配置
   安装时不会请求这个 extra；lovia 0.9.495 及以后在安装和导入扩展之前检查它，更早的
   lovia 不认识它。
 - 数据都放在 `ctx.data`。通过 `ctx.api`（lovia 的 HTTP API）和 `window.lovia`
-  （页面）使用 lovia，不要碰它的内部。页面里调接口用 `lovia.fetch`：它带着浏览器的
-  配对凭据，直接用 `fetch` 不带。
+  （页面）使用 lovia，不要碰它的内部。页面里调接口用 `lovia.fetch`：它会加上
+  lovia 所在的路径前缀，并把 `401` 交给页面的登录处理；直接用 `fetch` 两样都没有。
 - 页面用 lovia 的 `--lv-…` 变量，这样明暗主题都跟得上；按钮、输入框和开关用它的
   [表单控件](https://github.com/cymoo/lovia/blob/main/docs/zh/web-extensions.md#表单控件)
   （`lv-btn`、`lv-input`、`lv-switch`）。
