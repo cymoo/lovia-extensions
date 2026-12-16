@@ -6,32 +6,17 @@ from types import SimpleNamespace
 from typing import Any
 
 import httpx
-import lovia
 import pytest
-from lovia import UserError
 
 import lovia_notify
 from lovia_notify.channels import Notice
 from lovia_notify.store import Ntfy, Settings, Store, mask
 from lovia_notify.watch import Watcher, answer, first_line
 
-_NEEDED = ".".join(map(str, lovia_notify.REQUIRES_LOVIA))
 
-
-def test_an_older_lovia_is_refused_with_the_version_it_needs(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(lovia, "__version__", "0.9.451")
-    with pytest.raises(UserError) as refused:
-        lovia_notify.extension(None)  # type: ignore[arg-type]
-    assert "0.9.451" in str(refused.value)
-    assert _NEEDED in (refused.value.hint or "")
-
-
-@pytest.mark.parametrize("version", [_NEEDED, "0.9.500", "0.10.0", "1.0.0rc1"])
-def test_this_lovia_and_newer_pass(monkeypatch: pytest.MonkeyPatch, version: str) -> None:
-    monkeypatch.setattr(lovia, "__version__", version)
-    lovia_notify._check_lovia()
+def test_it_needs_the_lovia_its_readmes_name(host: Any) -> None:
+    assert host.extra == ["lovia[web]>=0.9.492"]
+    assert host.readmes == {"README.md": {"0.9.492"}, "README-zh.md": {"0.9.492"}}
 
 
 def test_the_package_lists_no_lovia() -> None:

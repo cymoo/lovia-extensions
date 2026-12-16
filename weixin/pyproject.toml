@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lovia-weixin"
-version = "0.2.5"
+version = "0.2.6"
 description = "WeChat for lovia web: talk to the assistant from a WeChat chat"
 readme = "README.md"
 license = "MIT"
@@ -15,6 +15,12 @@ dependencies = [
     "cryptography>=42",  # AES-128-ECB for WeChat's media CDN
     "segno>=1.5",        # the login QR code, drawn as SVG
 ]
+
+[project.optional-dependencies]
+# The lovia it runs on, checked before it is installed or loaded; no install
+# asks for this extra. 0.9.478: lovia.web.bridge with a folder for new chats,
+# Settings → Extensions opens the page, and public form controls (lv-input).
+host = ["lovia[web]>=0.9.478"]
 
 [project.urls]
 Repository = "https://github.com/cymoo/lovia-extensions"

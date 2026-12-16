@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lovia-telegram"
-version = "0.2.5"
+version = "0.2.6"
 description = "Telegram for lovia web: talk to the assistant from a Telegram chat"
 readme = "README.md"
 license = "MIT"
@@ -12,6 +12,12 @@ requires-python = ">=3.10"
 # Nothing lovia lacks. Never lovia, httpx, pydantic or fastapi:
 # `pip install --target` would put a second copy beside the extension.
 dependencies = []
+
+[project.optional-dependencies]
+# The lovia it runs on, checked before it is installed or loaded; no install
+# asks for this extra. 0.9.492: lovia exports client_options, on top of a
+# lovia.web.bridge that picks a folder for new chats, and public form controls.
+host = ["lovia[web]>=0.9.492"]
 
 [project.urls]
 Repository = "https://github.com/cymoo/lovia-extensions"

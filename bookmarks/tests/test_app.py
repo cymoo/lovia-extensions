@@ -167,3 +167,8 @@ def test_store_survives_a_restart(tmp_path: Any) -> None:
     again = Store(tmp_path / "b.json")
     assert again.find("s", "r:0", "user") == made and made.lost
     assert again.find("s", "r:0", "assistant") is None
+
+
+def test_it_needs_the_lovia_its_readmes_name(host: Any) -> None:
+    assert host.extra == ["lovia[web]>=0.9.492"]
+    assert host.readmes == {"README.md": {"0.9.492"}, "README-zh.md": {"0.9.492"}}

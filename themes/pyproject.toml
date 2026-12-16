@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lovia-themes"
-version = "0.1.2"
+version = "0.1.3"
 description = "Colour themes for lovia web: whole palettes in light and dark"
 readme = "README.md"
 license = "MIT"
@@ -12,6 +12,11 @@ requires-python = ">=3.10"
 # Nothing: never lovia, httpx, pydantic or fastapi. `pip install --target`
 # would put a second copy beside the extension.
 dependencies = []
+
+[project.optional-dependencies]
+# The lovia it runs on, checked before it is installed or loaded; no install
+# asks for this extra. 0.9.457: the first with palettes (lovia.registerPalette).
+host = ["lovia[web]>=0.9.457"]
 
 [project.urls]
 Repository = "https://github.com/cymoo/lovia-extensions"

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lovia-notify"
-version = "0.1.5"
+version = "0.1.6"
 description = "Phone notifications for lovia web: a reply is ready, a run failed, the assistant waits for you"
 readme = "README.md"
 license = "MIT"
@@ -12,6 +12,12 @@ requires-python = ">=3.10"
 # Nothing: never lovia, httpx, pydantic or fastapi. `pip install --target`
 # would put a second copy beside the extension.
 dependencies = []
+
+[project.optional-dependencies]
+# The lovia it runs on, checked before it is installed or loaded; no install
+# asks for this extra. 0.9.492: ctx.events() says "open" and "close", and
+# lovia exports client_options.
+host = ["lovia[web]>=0.9.492"]
 
 [project.urls]
 Repository = "https://github.com/cymoo/lovia-extensions"

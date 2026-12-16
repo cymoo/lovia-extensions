@@ -113,13 +113,6 @@ async def test_a_bad_period_is_refused(lovia_web: Any, script: list[Any]) -> Non
     assert res.status_code == 422
 
 
-def test_an_older_lovia_is_refused_with_the_version(monkeypatch: pytest.MonkeyPatch) -> None:
-    import lovia
-    from lovia import UserError
-
-    import lovia_usage
-
-    monkeypatch.setattr(lovia, "__version__", "0.9.445")
-    with pytest.raises(UserError) as caught:
-        lovia_usage.extension(None)  # type: ignore[arg-type]
-    assert ".".join(map(str, lovia_usage.REQUIRES_LOVIA)) in str(caught.value)
+def test_it_needs_the_lovia_its_readmes_name(host: Any) -> None:
+    assert host.extra == ["lovia[web]>=0.9.468"]
+    assert host.readmes == {"README.md": {"0.9.468"}, "README-zh.md": {"0.9.468"}}

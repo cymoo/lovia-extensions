@@ -7,35 +7,17 @@ Settings → Appearance, and a stylesheet that sets lovia's public tokens under
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from lovia.web.extensions import Extension, ExtensionContext
 
-__version__ = "0.1.2"
-
-#: The first lovia with palettes (``lovia.registerPalette``).
-REQUIRES_LOVIA = (0, 9, 457)
-
-
-def _check_lovia() -> None:
-    import lovia
-    from lovia.exceptions import UserError
-
-    found = tuple(int(n) for n in re.findall(r"\d+", lovia.__version__)[:3])
-    if found < REQUIRES_LOVIA:
-        need = ".".join(map(str, REQUIRES_LOVIA))
-        raise UserError(
-            f"lovia-themes {__version__} does not run on lovia {lovia.__version__}",
-            hint=f"it needs lovia {need} or newer: upgrade lovia, then restart lovia web",
-        )
+__version__ = "0.1.3"
 
 
 def extension(ctx: ExtensionContext) -> Extension:
     """The ``lovia.web.extensions`` entry point."""
-    _check_lovia()
     from lovia.web.extensions import Extension
 
     return Extension(

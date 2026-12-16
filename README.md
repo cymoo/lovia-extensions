@@ -44,7 +44,7 @@ no new lovia release.
   pyproject.toml       dist `lovia-<id>`, entry point in `lovia.web.extensions`
   src/lovia_<id>/      the package (and its static/ page scripts)
   tests/
-template/              a minimal extension to copy
+template/              how to start one: `lovia web init-extension`
 catalog.json           what Settings → Extensions offers: id, source, en/zh words
 conftest.py            shared test fixtures: a real `lovia web` with a scripted model
 pyproject.toml         pytest and ruff settings for the whole repository
@@ -52,13 +52,20 @@ pyproject.toml         pytest and ruff settings for the whole repository
 
 ## Writing one
 
-Copy [`template/`](template/) and follow its README. The rules that matter:
+Start it with `lovia web init-extension <id>` (see [`template/`](template/)),
+then, here: delete its `[tool.pytest.ini_options]` and `[tool.ruff…]` tables
+(the repository's `pyproject.toml` has them), add its package to
+`known-first-party` there, and add `license = "MIT"`. The rules that matter:
 
 - **Never list `lovia`, `httpx`, `pydantic` or `fastapi` as a dependency.**
   lovia installs an extension with `pip install --target`, which would put a
-  second copy beside it. List only what lovia lacks; if you need a newer
-  lovia, check `lovia.__version__` in the entry point and raise
-  `lovia.UserError` with a `hint` naming the version.
+  second copy beside it. List only what lovia lacks.
+- **Name the lovia it needs in its `host` extra**, one entry:
+  `host = ["lovia[web]>=X.Y.Z"]`, and the same version in both READMEs'
+  "needs lovia X.Y.Z or newer"; each extension has a test, on the `host`
+  fixture, that the three agree: copy one. No install asks for the extra;
+  lovia 0.9.495 and later check it before installing or importing the
+  extension, an older lovia ignores it.
 - Keep everything in `ctx.data`. Reach lovia through `ctx.api` (its HTTP API)
   and `window.lovia` (the page), not its internals.
 - On the page, use lovia's `--lv-…` tokens, so it follows light and dark,

@@ -35,3 +35,8 @@ async def test_the_page_links_the_sheet_and_imports_the_script(lovia_web: Any) -
         assert f'[data-theme="dark"][data-lv-palette="{palette}"]' in sheet
     script = (await served.client.get("/ext/themes/static/themes.js")).text
     assert "registerPalette(" in script
+
+
+def test_it_needs_the_lovia_its_readmes_name(host: Any) -> None:
+    assert host.extra == ["lovia[web]>=0.9.457"]
+    assert host.readmes == {"README.md": {"0.9.457"}, "README-zh.md": {"0.9.457"}}

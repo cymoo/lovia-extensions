@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lovia-usage"
-version = "0.1.2"
+version = "0.1.3"
 description = "Token usage for lovia web: by day, by model and by chat, with costs from your own prices"
 readme = "README.md"
 license = "MIT"
@@ -12,6 +12,12 @@ requires-python = ">=3.10"
 # Nothing: never lovia, httpx, pydantic or fastapi. `pip install --target`
 # would put a second copy beside the extension.
 dependencies = []
+
+[project.optional-dependencies]
+# The lovia it runs on, checked before it is installed or loaded; no install
+# asks for this extra. 0.9.468: run records name their model (model_label),
+# outlive their chat, and the chart draws in a view.
+host = ["lovia[web]>=0.9.468"]
 
 [project.urls]
 Repository = "https://github.com/cymoo/lovia-extensions"

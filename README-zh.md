@@ -38,7 +38,7 @@ home（lovia 0.9.486 及以后）：见[在自己的应用里](https://cymoo.git
   pyproject.toml       发行名 `lovia-<id>`，entry point 在 `lovia.web.extensions` 组
   src/lovia_<id>/      包本身（以及 static/ 里的页面脚本）
   tests/
-template/              可以直接复制的最小扩展
+template/              怎样新建一个：`lovia web init-extension`
 catalog.json           设置 → 扩展里列出的官方扩展：id、来源、中英文简介
 conftest.py            共用的测试 fixture：一个真的 `lovia web` 加脚本化的模型
 pyproject.toml         整个仓库的 pytest 和 ruff 配置
@@ -46,12 +46,17 @@ pyproject.toml         整个仓库的 pytest 和 ruff 配置
 
 ## 写一个
 
-复制 [`template/`](template/)，照它的 README 做。要紧的几条：
+用 `lovia web init-extension <id>` 生成（见 [`template/`](template/)），然后在本仓库里：
+删掉它的 `[tool.pytest.ini_options]` 和 `[tool.ruff…]` 表（仓库的 `pyproject.toml` 里已有），
+把它的包加进那里的 `known-first-party`，再加上 `license = "MIT"`。要紧的几条：
 
 - **不要把 `lovia`、`httpx`、`pydantic`、`fastapi` 列为依赖。** lovia 用
-  `pip install --target` 装扩展，列了就会在旁边多装一份。只列 lovia 没有的；
-  需要更新的 lovia 时，在 entry point 里检查 `lovia.__version__`，抛
-  `lovia.UserError`，在 `hint` 里写明需要的版本。
+  `pip install --target` 装扩展，列了就会在旁边多装一份。只列 lovia 没有的。
+- **在 `host` extra 里写明需要的 lovia**，只写一条：`host = ["lovia[web]>=X.Y.Z"]`，
+  两份 README 里的「需要 lovia X.Y.Z 或更新」写同一个版本；每个扩展都有一个用 `host`
+  fixture 核对三处一致的测试，照抄一个即可。
+  安装时不会请求这个 extra；lovia 0.9.495 及以后在安装和导入扩展之前检查它，更早的
+  lovia 不认识它。
 - 数据都放在 `ctx.data`。通过 `ctx.api`（lovia 的 HTTP API）和 `window.lovia`
   （页面）使用 lovia，不要碰它的内部。
 - 页面用 lovia 的 `--lv-…` 变量，这样明暗主题都跟得上；按钮、输入框和开关用它的
