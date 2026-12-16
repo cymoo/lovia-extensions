@@ -4,7 +4,7 @@
 
 把微信接到 [lovia web](https://github.com/cymoo/lovia)：在微信里和你的助手聊天。
 用的是微信自带的 ClawBot 插件（iLink bot API），不需要公网地址，也不经过第三方中转。
-**状态：beta。**
+这套接口由微信提供，可能不经通知就变化；见[未验证](#未验证)。
 
 ## 安装
 
