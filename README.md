@@ -30,7 +30,7 @@ e.g. `lovia-weixin`.
 
 An app of your own that serves lovia's `default_app()` loads them too, in
 three lines, from the same home (lovia 0.9.486 or later): see
-[In an app of your own](https://cymoo.github.io/lovia/web-ui/#in-an-app-of-your-own).
+[In an app of your own](https://cymoo.github.io/lovia/web-writing-extensions/#in-an-app-of-your-own).
 There, restart the server yourself after an install.
 
 That list is [`catalog.json`](catalog.json), which lovia reads from this
@@ -52,10 +52,10 @@ pyproject.toml         pytest and ruff settings for the whole repository
 
 ## Writing one
 
-Start it with `lovia web init-extension <id>` (see [`template/`](template/)),
-then, here: delete its `[tool.pytest.ini_options]` and `[tool.ruff…]` tables
-(the repository's `pyproject.toml` has them), add its package to
-`known-first-party` there, and add `license = "MIT"`. The rules that matter:
+lovia's [Writing an extension](https://cymoo.github.io/lovia/web-writing-extensions/)
+is the guide. Start it with `lovia web init-extension <id>`, then, here:
+delete its `[tool.pytest.ini_options]` and `[tool.ruff…]` tables (the
+repository's `pyproject.toml` has them), add its package to `known-first-party` there, and add `license = "MIT"`. The rules that matter:
 
 - **Never list `lovia`, `httpx`, `pydantic` or `fastapi` as a dependency.**
   lovia installs an extension with `pip install --target`, which would put a
@@ -67,7 +67,9 @@ then, here: delete its `[tool.pytest.ini_options]` and `[tool.ruff…]` tables
   lovia 0.9.495 and later check it before installing or importing the
   extension, an older lovia ignores it.
 - Keep everything in `ctx.data`. Reach lovia through `ctx.api` (its HTTP API)
-  and `window.lovia` (the page), not its internals.
+  and `window.lovia` (the page), not its internals. On the page, call the
+  API with `lovia.fetch`: it carries the browser's pairing, a bare `fetch`
+  doesn't.
 - On the page, use lovia's `--lv-…` tokens, so it follows light and dark,
   and its [form controls](https://github.com/cymoo/lovia/blob/main/docs/en/web-extensions.md#form-controls)
   (`lv-btn`, `lv-input`, `lv-switch`) for buttons, fields and switches.

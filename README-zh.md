@@ -25,7 +25,7 @@
 改填它的包名，例如 `lovia-weixin`。
 
 自己写代码、用 lovia 的 `default_app()` 提供服务的应用也能加载它们，三行代码，读同一个
-home（lovia 0.9.486 及以后）：见[在自己的应用里](https://cymoo.github.io/lovia/zh/web-ui/#在自己的应用里)。
+home（lovia 0.9.486 及以后）：见[在自己的应用里](https://cymoo.github.io/lovia/zh/web-writing-extensions/#在自己的应用里)。
 那里装好之后要自己重启服务。
 
 这个列表就是 [`catalog.json`](catalog.json)，lovia 从本仓库的 `main` 读取：扩展写进
@@ -46,7 +46,8 @@ pyproject.toml         整个仓库的 pytest 和 ruff 配置
 
 ## 写一个
 
-用 `lovia web init-extension <id>` 生成（见 [`template/`](template/)），然后在本仓库里：
+完整说明见 lovia 的[编写扩展](https://cymoo.github.io/lovia/zh/web-writing-extensions/)。
+用 `lovia web init-extension <id>` 生成，然后在本仓库里：
 删掉它的 `[tool.pytest.ini_options]` 和 `[tool.ruff…]` 表（仓库的 `pyproject.toml` 里已有），
 把它的包加进那里的 `known-first-party`，再加上 `license = "MIT"`。要紧的几条：
 
@@ -58,7 +59,8 @@ pyproject.toml         整个仓库的 pytest 和 ruff 配置
   安装时不会请求这个 extra；lovia 0.9.495 及以后在安装和导入扩展之前检查它，更早的
   lovia 不认识它。
 - 数据都放在 `ctx.data`。通过 `ctx.api`（lovia 的 HTTP API）和 `window.lovia`
-  （页面）使用 lovia，不要碰它的内部。
+  （页面）使用 lovia，不要碰它的内部。页面里调接口用 `lovia.fetch`：它带着浏览器的
+  配对凭据，直接用 `fetch` 不带。
 - 页面用 lovia 的 `--lv-…` 变量，这样明暗主题都跟得上；按钮、输入框和开关用它的
   [表单控件](https://github.com/cymoo/lovia/blob/main/docs/zh/web-extensions.md#表单控件)
   （`lv-btn`、`lv-input`、`lv-switch`）。
