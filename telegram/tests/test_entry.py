@@ -1,31 +1,16 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
-import lovia
 import pytest
-from lovia import UserError
 
 import lovia_telegram
 
 
-def test_an_older_lovia_is_refused_with_the_version_it_needs(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(lovia, "__version__", "0.9.442")
-    with pytest.raises(UserError) as refused:
-        lovia_telegram.extension(None)  # type: ignore[arg-type]
-    assert "0.9.442" in str(refused.value)
-    assert _NEEDED in (refused.value.hint or "")
-
-
-_NEEDED = ".".join(map(str, lovia_telegram.REQUIRES_LOVIA))
-
-
-@pytest.mark.parametrize("version", [_NEEDED, "0.9.500", "0.10.0", "1.0.0", "1.0.0rc1"])
-def test_this_lovia_and_newer_pass(monkeypatch: pytest.MonkeyPatch, version: str) -> None:
-    monkeypatch.setattr(lovia, "__version__", version)
-    lovia_telegram._check_lovia()
+def test_it_needs_the_lovia_its_readmes_name(host: Any) -> None:
+    assert host.extra == ["lovia[web]>=0.9.492"]
+    assert host.readmes == {"README.md": {"0.9.492"}, "README-zh.md": {"0.9.492"}}
 
 
 async def test_the_bots_client_takes_lovias_network_settings() -> None:

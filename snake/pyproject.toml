@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lovia-snake"
-version = "0.1.1"
+version = "0.1.2"
 description = "Snake for lovia web: a game to play while the assistant works"
 readme = "README.md"
 license = "MIT"
@@ -13,6 +13,11 @@ requires-python = ">=3.10"
 # Nothing: the game is a page. Never lovia, httpx, pydantic or fastapi:
 # `pip install --target` would put a second copy beside the extension.
 dependencies = []
+
+[project.optional-dependencies]
+# The lovia it runs on, checked before it is installed or loaded; no install
+# asks for this extra. 0.9.446: the extensions it is written against.
+host = ["lovia[web]>=0.9.446"]
 
 [project.urls]
 Repository = "https://github.com/cymoo/lovia-extensions"

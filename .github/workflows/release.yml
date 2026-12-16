@@ -27,7 +27,6 @@ jobs:
           dir=${TAG%-v*}
           version=${TAG##*-v}
           [ -f "$dir/pyproject.toml" ] || { echo "::error::no extension in '$dir/'"; exit 1; }
-          [ "$dir" != template ] || { echo "::error::the template is not released"; exit 1; }
           declared=$(python -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["project"]["version"])' "$dir/pyproject.toml")
           [ "$declared" = "$version" ] || { echo "::error::tag says $version, $dir/pyproject.toml says $declared"; exit 1; }
           echo "dir=$dir" >> "$GITHUB_OUTPUT"

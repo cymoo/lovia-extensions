@@ -7,7 +7,6 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-import pytest
 from lovia.testing import call, text
 
 
@@ -262,13 +261,6 @@ async def test_each_open_of_the_events_reads_the_titles_again(tmp_path: Any) -> 
     assert store.unknown_chats() == ["s1"]
 
 
-def test_an_older_lovia_is_refused_with_the_version(monkeypatch: pytest.MonkeyPatch) -> None:
-    import lovia
-    from lovia import UserError
-
-    import lovia_todos
-
-    monkeypatch.setattr(lovia, "__version__", "0.9.443")
-    with pytest.raises(UserError) as caught:
-        lovia_todos.extension(None)  # type: ignore[arg-type]
-    assert ".".join(map(str, lovia_todos.REQUIRES_LOVIA)) in str(caught.value)
+def test_it_needs_the_lovia_its_readmes_name(host: Any) -> None:
+    assert host.extra == ["lovia[web]>=0.9.492"]
+    assert host.readmes == {"README.md": {"0.9.492"}, "README-zh.md": {"0.9.492"}}

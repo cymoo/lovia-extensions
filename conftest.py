@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import re
 import sys
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
@@ -19,6 +20,11 @@ import httpx
 import pytest
 from lovia.testing import ScriptedProvider
 from lovia.transcript import TextDelta
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:  # lovia[web] brings tomli on Python 3.10
+    import tomli as tomllib
 
 ROOT = Path(__file__).parent
 #: The test server's token: a page signs in with ``/?token=``.
@@ -119,6 +125,29 @@ def script() -> Turns:
     ``call``, or a :class:`Gate` or :class:`Trickle` around one. Every model
     call the server makes takes one; chats get no generated title."""
     return Turns()
+
+
+@dataclass(frozen=True)
+class Host:
+    #: The entries of the pyproject's ``host`` extra: the lovia it runs on.
+    extra: list[str]
+    #: Each README's "needs lovia X or newer", as the versions it names.
+    readmes: dict[str, set[str]]
+
+
+@pytest.fixture
+def host(request: pytest.FixtureRequest) -> Host:
+    """The lovia the test's extension declares, and the one its READMEs name."""
+    project = ROOT / request.path.relative_to(ROOT).parts[0]
+    table = tomllib.loads((project / "pyproject.toml").read_text("utf-8"))["project"]
+    needs = re.compile(r"lovia\s+(\d+\.\d+\.\d+)\s*(?:or newer|或更新)")
+    return Host(
+        extra=table.get("optional-dependencies", {}).get("host", []),
+        readmes={
+            name: set(needs.findall((project / name).read_text("utf-8")))
+            for name in ("README.md", "README-zh.md")
+        },
+    )
 
 
 @dataclass(frozen=True)

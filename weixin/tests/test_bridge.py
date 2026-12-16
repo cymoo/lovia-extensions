@@ -401,6 +401,9 @@ async def test_a_restart_replays_nothing(
     fake.says_text("before the restart")
     await until(lambda: fake.texts() == ["one"])
     first = await _chat(served)
+    # The answer is out before its run has ended: restarted before that, the
+    # run is interrupted, and the next message resumes it, its "one" again.
+    assert len(await _messages(served, first)) == 2
 
     fake.cursors.clear()
     again = await lovia_web()

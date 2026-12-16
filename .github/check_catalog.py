@@ -11,14 +11,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = "lovia-{}"
-NOT_LISTED = {"template"}
 
 
 def problems() -> list[str]:
     entries = json.loads((ROOT / "catalog.json").read_text("utf-8"))["extensions"]
     found: list[str] = []
     ids = [entry.get("id") for entry in entries]
-    dirs = {p.parent.name for p in ROOT.glob("*/pyproject.toml")} - NOT_LISTED
+    dirs = {p.parent.name for p in ROOT.glob("*/pyproject.toml")}
     for name in sorted({i for i in ids if ids.count(i) > 1}):
         found.append(f"{name}: listed more than once")
     for name in sorted(dirs - set(ids)):
