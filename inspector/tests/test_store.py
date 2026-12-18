@@ -151,6 +151,16 @@ def test_a_huge_entry_keeps_its_two_ends(store: Store) -> None:
     assert body["output"].startswith("aaa") and body["output"].endswith("bbb")
     assert "[… 272000 …]" in body["output"]
 
+    # The limit is in bytes: 100,000 characters of three bytes each are over it.
+    wide = "\U00004e2d" * 50_000 + "\U00006587" * 50_000
+    assert len(wide) < stores.ENTRY_MAX < len(wide.encode())
+    call(store, leg, [SYSTEM, InputEntry("user", wide)])
+    with store.read() as db:
+        body = unpack(db.execute("SELECT body FROM blobs WHERE kind = 'user'").fetchone()[0])
+    assert body["truncated"] > 300_000
+    assert len(body["content"].encode()) < 2 * stores.KEEP + 100
+    assert body["content"][0] == wide[0] and body["content"][-1] == wide[-1]
+
 
 def test_a_call_is_dropped_after_seven_days_with_what_only_it_sent(store: Store) -> None:
     now = time.time()
@@ -180,7 +190,23 @@ def test_over_its_cap_the_oldest_runs_go_first(store: Store) -> None:
     assert left == [f"run-{n}" for n in range(20 - len(left), 20)]
     with store.read() as db:
         assert store.used(db) <= full // 2
-    assert store.path.stat().st_size < full  # the pages went back to the disk
+        # Every freed page went back to the disk.
+        assert db.execute("PRAGMA freelist_count").fetchone()[0] == 0
+        assert db.execute("PRAGMA page_count").fetchone()[0] * 4096 <= full // 2
+    assert store.path.stat().st_size <= full // 2
+
+
+def test_an_idle_server_still_drops_what_is_past_its_days(
+    store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(stores, "PRUNE_EVERY", 0.3)
+    call(store, Leg("old", "run-1"), [SYSTEM], time.time() - 8 * DAY)
+    assert table(store, "SELECT count(*) FROM calls") == [(1,)]
+    for _ in range(100):  # nothing is queued: the worker wakes for it
+        if table(store, "SELECT count(*) FROM calls") == [(0,)]:
+            break
+        time.sleep(0.05)
+    assert table(store, "SELECT count(*) FROM calls, blobs") == [(0,)]
 
 
 def test_clearing_a_chat_keeps_the_others(store: Store) -> None:
@@ -209,7 +235,10 @@ def test_a_rewind_deletes_the_calls_it_cut(store: Store) -> None:
     call(store, first, [SYSTEM], now - 50, n=1)  # the reply at 1
     call(store, second, [SYSTEM], now - 40, n=1)  # a tool call at 1
     store.run(store.decide, second, now - 35, "approval", {"call_id": "c", "name": "shell"})
+    # A compaction shapes the call after it: it goes with that call.
+    store.run(store.decide, second, now - 33, "compaction", {"reason": "budget"})
     call(store, second, [SYSTEM], now - 30, n=3)  # the reply at 3
+    store.run(store.decide, Leg("chat", "run-1"), now - 45, "rejected", {"reason": "kept"})
     # A run that started after the rewind, written before the event is.
     call(store, Leg("chat", "run-3"), [SYSTEM], now + 5, n=1)
     call(store, Leg("other", "run-9"), [SYSTEM], now - 30, n=3)
@@ -222,7 +251,7 @@ def test_a_rewind_deletes_the_calls_it_cut(store: Store) -> None:
         ("run-3", 1),
         ("run-9", 3),
     ]
-    assert table(store, "SELECT count(*) FROM decisions") == [(1,)]
+    assert table(store, "SELECT kind FROM decisions ORDER BY id") == [("approval",), ("rejected",)]
 
     # Back to before run-2: its calls and what was decided in it.
     store.run(store.rewound, "chat", {"run-1": 1}, now)
@@ -231,7 +260,7 @@ def test_a_rewind_deletes_the_calls_it_cut(store: Store) -> None:
         ("run-3",),
         ("run-9",),
     ]
-    assert table(store, "SELECT count(*) FROM decisions") == [(0,)]
+    assert table(store, "SELECT kind FROM decisions") == [("rejected",)]
 
 
 def test_a_call_open_when_the_server_stopped_was_cut(tmp_path: Path) -> None:

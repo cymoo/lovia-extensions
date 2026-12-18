@@ -68,6 +68,8 @@ lovia.addMessages('en', {
   'inspector.why.none': '{what}, though the request starts as the last one did.',
   'inspector.banner.length': 'The answer was cut off at max_tokens.',
   'inspector.banner.overflow': 'This request was over the model’s window; it was compacted and sent again.',
+  'inspector.banner.overflowEnd': 'This request was over the model’s window, and the run failed there.',
+  'inspector.unrecorded': 'The calls for that message were not recorded: it was sent before the inspector was installed, while recording was paused, or more than {days} days ago. Pick a call on the left.',
   'inspector.banner.failed': 'The call failed: {error}',
   'inspector.sent': 'Sent · against the call before',
   'inspector.sentFirst': 'Sent',
@@ -183,6 +185,8 @@ lovia.addMessages('zh', {
   'inspector.why.none': '{what}，但发送内容的开头和上次一样。',
   'inspector.banner.length': '回答在 max_tokens 处被截断。',
   'inspector.banner.overflow': '这次请求超出了模型窗口，随后压缩重发。',
+  'inspector.banner.overflowEnd': '这次请求超出了模型窗口，运行在这里失败了。',
+  'inspector.unrecorded': '这条消息的调用没有记录：它发在安装运行检查之前、暂停记录期间，或者已超过 {days} 天。可以在左边选一次调用。',
   'inspector.banner.failed': '这次调用失败了：{error}',
   'inspector.sent': '发送内容 · 与上一次相比',
   'inspector.sentFirst': '发送内容',
@@ -506,7 +510,7 @@ function Sent({ d, expand, setExpand }) {
 function banners(d) {
   const out = [];
   if (d.status === 'failed') out.push(['danger', t('banner.failed', { error: d.error || '' })]);
-  if (d.status === 'overflow') out.push(['warn', t('banner.overflow')]);
+  if (d.status === 'overflow') out.push(['warn', t(d.resent ? 'banner.overflow' : 'banner.overflowEnd')]);
   if (d.finish_reason === 'length') out.push(['warn', t('banner.length')]);
   if (d.cache) {
     const read = d.cache_read || 0;
@@ -609,6 +613,7 @@ function Page({ sessionId, entry }) {
   const [failed, setFailed] = useState(false);
   const [round, setRound] = useState(0); // goes up at each reload: the call is read again
   const first = useRef(true);
+  const unrecorded = useRef(false);
   const calls = useRef(null);
 
   const load = useCallback(async () => {
@@ -618,7 +623,11 @@ function Page({ sessionId, entry }) {
       const ids = next ? callsOf(next).map((c) => c.id) : [];
       setStatus(state);
       setList(next);
-      setSelected((now) => (ids.includes(now) ? now : next?.selected ?? ids[ids.length - 1] ?? null));
+      // Asked for a message whose calls are not in the record: none is
+      // picked for it, and none until the user picks.
+      if (first.current) unrecorded.current = Boolean(at && next && next.selected == null);
+      const fallback = unrecorded.current ? null : ids[ids.length - 1] ?? null;
+      setSelected((now) => (ids.includes(now) ? now : next?.selected ?? fallback));
       setRound((n) => n + 1);
       first.current = false;
     } catch {
@@ -662,6 +671,7 @@ function Page({ sessionId, entry }) {
   }, [selected, list]);
 
   const pick = (id) => {
+    unrecorded.current = false;
     setExpand(false);
     setSelected(id);
   };
@@ -705,6 +715,7 @@ function Page({ sessionId, entry }) {
     html`<div class="inspector-cols">
       <div class="inspector-left" ref=${calls}><${Calls} list=${list} selected=${selected} onPick=${pick} /></div>
       <div class="inspector-right">
+        ${selected == null && status && html`<p class="inspector-line">${t('unrecorded', { days: status.days })}</p>`}
         ${detail && detail.id === selected && html`<${Call} key=${detail.id} d=${detail} group=${group} n=${item?.n} expand=${expand} setExpand=${setExpand} />`}
       </div>
     </div>`}

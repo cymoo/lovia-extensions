@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections import Counter
 from typing import Any
 
 from .store import read_view, unpack
@@ -225,13 +226,18 @@ def diff(prev: list[str] | None, cur: list[str]) -> tuple[list[str], dict[str, i
         p += 1
     if p == len(prev):
         return ["same"] * p + ["new"] * (len(cur) - p), None
-    old, now = set(prev), set(cur)
-    dropped = sum(1 for h in prev[p:] if h not in now)
+    # An entry may be sent more than once: each copy in ``prev`` answers one.
+    left = Counter(prev[p:])
     rest = cur[p:]
+    kept = []
+    for h in rest:
+        kept.append(left[h] > 0)
+        left[h] -= kept[-1]
+    dropped = sum(left.values())
     # What comes after the last entry both have was added, not put in place.
-    last = max((i for i, h in enumerate(rest) if h in old), default=0 if dropped else -1)
+    last = max((i for i, k in enumerate(kept) if k), default=0 if dropped else -1)
     states = ["same"] * p + [
-        "same" if h in old else "replaced" if i <= last else "new" for i, h in enumerate(rest)
+        "same" if k else "replaced" if i <= last else "new" for i, k in enumerate(kept)
     ]
     return states, {"at": p + 1, "dropped": dropped, "replaced": states.count("replaced")}
 
@@ -316,9 +322,7 @@ def call_detail(
             " AND status = 'ok' AND model IS ? ORDER BY id DESC LIMIT 1",
             (call["session_id"], call_id, call["model"]),
         ).fetchone()
-        if missed(call["cache_read"], _cached(warm) if warm else 0) or (
-            prev["model"] != call["model"] and not call["cache_read"]
-        ):
+        if missed(call["cache_read"], _cached(warm) if warm else 0):  # the list's rule
             idle = call["started_at"] - (prev["ended_at"] or prev["started_at"])
             if prev["model"] != call["model"]:
                 why = "model"
@@ -346,6 +350,11 @@ def call_detail(
         "finish_reason": call["finish_reason"],
         "retries": json.loads(call["retries"] or "[]"),
         "error": call["error"],
+        # The run went on to another call: an overflow was answered.
+        "resent": db.execute(
+            "SELECT 1 FROM calls WHERE run_id = ? AND id > ? LIMIT 1", (call["run_id"], call_id)
+        ).fetchone()
+        is not None,
         "out_first": call["out_first"],
         "returned": json.loads(call["returned"]) if call["returned"] else None,
         "first": prev is None,

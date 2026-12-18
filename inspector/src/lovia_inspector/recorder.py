@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from lovia import AgentHooks, RunContext, events
-from lovia.exceptions import RunCancelled, RunSuspended
+from lovia.exceptions import ContextOverflowError, RunCancelled, RunSuspended
 from lovia.plugins import PluginInstance
 
 from .store import Leg, Store
@@ -84,6 +84,8 @@ def hooks_for(store: Store, leg: Leg) -> tuple[AgentHooks, Callable[[], Awaitabl
             close("cancelled")
         elif isinstance(ev.error, RunSuspended):
             close("suspended")
+        elif isinstance(ev.error, ContextOverflowError):  # and nothing made it fit
+            close("overflow", ev.error)
         else:
             close("failed", ev.error)
 

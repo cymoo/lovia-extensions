@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from lovia import Usage
 from lovia.transcript import AssistantTextEntry, InputEntry
 
 from lovia_inspector import report
@@ -308,6 +309,12 @@ def test_how_two_requests_part() -> None:
     assert parted == {"at": 1, "dropped": 2, "replaced": 1}
     states, parted = report.diff(["a", "b", "c"], ["a", "c"])
     assert states == ["same", "same"] and parted == {"at": 2, "dropped": 1, "replaced": 0}
+    # An entry sent twice: the copy that stays answers one of them only.
+    states, parted = report.diff(["a", "b", "a", "c"], ["a", "c"])
+    assert states == ["same", "same"] and parted == {"at": 2, "dropped": 2, "replaced": 0}
+    states, parted = report.diff(["a", "b", "b"], ["a", "s", "b", "b", "b"])
+    assert states == ["same", "replaced", "same", "same", "new"]
+    assert parted == {"at": 2, "dropped": 0, "replaced": 1}
 
 
 def test_a_missed_cache() -> None:
@@ -315,6 +322,48 @@ def test_a_missed_cache() -> None:
     assert report.missed(400, 1_000)
     assert not report.missed(0, 0)  # nothing was cached to miss
     assert not report.missed(None, 0)
+
+
+def test_a_miss_needs_a_cache_to_have_missed(tmp_path: Path) -> None:
+    """The list and the call agree, and neither calls a miss what follows a
+    call that cached nothing: another model's, or a provider that reports none."""
+    store = Store(tmp_path)
+    store.start()
+    asked = [InputEntry("system", "Be brief."), InputEntry("user", "hi")]
+    usages = [("a", 0, 0), ("b", 0, 0), ("b", 0, 900), ("b", 100, 0), ("a", 0, 0)]
+    for model, read, write in usages:
+        leg = Leg("chat", f"run-{model}")
+        usage = Usage(input_tokens=1_000, cache_read_tokens=read, cache_write_tokens=write)
+        store.run(store.open_call, leg, time.time(), 1, model, 0, asked, [], 2)
+        store.run(store.close_call, leg, "ok", 0.1, None, usage, None, "stop", 2)
+    with store.read() as db:
+        listed = report.listing(db, "chat", {}, None)
+        details = [report.call_detail(db, n) for n in range(1, 6)]
+        # One moment's record: a clear meanwhile takes nothing from this read.
+        store.run(store.forget, None)
+        assert report.call_detail(db, 4) == details[3]
+    store.stop()
+
+    items = sorted((i for g in listed["groups"] for i in g["items"]), key=lambda i: i["id"])
+    flagged = [bool(i["flags"]) for i in items]
+    assert flagged == [d is not None and d["cache"] is not None for d in details]
+    assert flagged == [False, False, False, True, False]
+    with store.read() as db:
+        assert report.call_detail(db, 4) is None
+
+
+def test_an_overflow_says_whether_the_run_went_on(tmp_path: Path) -> None:
+    store = Store(tmp_path)
+    store.start()
+    leg, asked = Leg("chat", "run"), [InputEntry("user", "hi")]
+    for _ in range(2):
+        store.run(store.open_call, leg, time.time(), 1, "m", 0, asked, [], 1)
+        store.run(store.close_call, leg, "overflow", 0.1)
+    with store.read() as db:
+        one, two = report.call_detail(db, 1), report.call_detail(db, 2)
+    store.stop()
+    assert one is not None and two is not None
+    assert (one["resent"], two["resent"]) == (True, False)
 
 
 def test_it_needs_the_lovia_its_readmes_name(host: Any) -> None:

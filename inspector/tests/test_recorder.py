@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 from lovia import Usage, events
-from lovia.exceptions import ProviderError, RunCancelled, RunSuspended
+from lovia.exceptions import ContextOverflowError, ProviderError, RunCancelled, RunSuspended
 from lovia.transcript import AssistantTextEntry, InputEntry
 
 from lovia_inspector.recorder import Recording, hooks_for
@@ -53,6 +53,8 @@ def statuses(store: Store) -> list[tuple[str, str | None]]:
         (RunCancelled("user requested stop"), "cancelled", None),
         (RunSuspended("waiting"), "suspended", None),
         (ProviderError("Bad key", status_code=401), "failed", "Bad key"),
+        # Over the window, and no compaction made it fit: the run ended there.
+        (ContextOverflowError("prompt is too long"), "overflow", "too long"),
     ],
 )
 async def test_a_run_that_ends_in_a_call_closes_it(

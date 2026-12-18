@@ -274,9 +274,23 @@ async def test_the_page(
     )
     await _shot(page, f"10-gone-{scheme}")
 
+    # Asked for a message whose calls are not in the record: no other call
+    # stands in for them, and the list still picks one.
+    here = f"{home}&session={chat}&view=inspector/{chat}"
+    await page.goto(f"{here}/run-before-the-record/0", wait_until="domcontentloaded")
+    await expect(view.locator(".inspector-right .inspector-line")).to_contain_text(
+        "这条消息的调用没有记录"
+    )
+    await expect(rows).to_have_count(10)
+    await expect(view.locator('.inspector-call[aria-current="true"]')).to_have_count(0)
+    await _shot(page, f"13-unrecorded-{scheme}")
+    await rows.nth(1).click()
+    await expect(view.locator(".inspector-call-detail h2")).to_contain_text("第 2 次调用")
+    await expect(view.locator(".inspector-right .inspector-line")).to_have_count(0)
+
     # 9. On a phone: the calls above the one picked.
     await page.set_viewport_size({"width": 390, "height": 844})
-    await page.reload(wait_until="domcontentloaded")
+    await page.goto(here, wait_until="domcontentloaded")
     await expect(view.locator(".inspector-call-detail")).to_be_visible()
     await _shot(page, f"11-phone-{scheme}")
 

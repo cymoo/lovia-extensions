@@ -48,6 +48,8 @@ ENTRY_MAX = 256_000
 KEEP = 64_000
 #: Written bytes between two looks at the file's size.
 CHECK_EVERY = 8 * 1024 * 1024
+#: Seconds between two prunes of what is past its days.
+PRUNE_EVERY = 86_400
 #: Seconds of writes one commit takes in: a read waits for its own (``flush``).
 COMMIT_AFTER = 1.0
 #: A call's list of entries is kept in runs of this many, each stored once:
@@ -127,14 +129,14 @@ def project(entry: Any, names: dict[str, str]) -> tuple[str, str | None, int, di
     return str(data.get("type", "entry")), None, len(_dumps(data)), data
 
 
-def _cut(value: Any) -> Any:
-    """``value`` with each long string down to its two ends."""
-    if isinstance(value, str) and len(value) > 2 * KEEP:
-        return f"{value[:KEEP]}\n[… {len(value) - 2 * KEEP} …]\n{value[-KEEP:]}"
+def _cut(value: Any, keep: int) -> Any:
+    """``value`` with each long string down to ``keep`` characters at each end."""
+    if isinstance(value, str) and len(value) > 2 * keep:
+        return f"{value[:keep]}\n[… {len(value) - 2 * keep} …]\n{value[-keep:]}"
     if isinstance(value, list):
-        return [_cut(item) for item in value]
+        return [_cut(item, keep) for item in value]
     if isinstance(value, dict):
-        return {key: _cut(item) for key, item in value.items()}
+        return {key: _cut(item, keep) for key, item in value.items()}
     return value
 
 
@@ -255,10 +257,13 @@ class Store:
 
     @contextlib.contextmanager
     def read(self) -> Iterator[sqlite3.Connection]:
-        """A connection of the caller's own, for one read."""
-        db = sqlite3.connect(self.path, timeout=10)
+        """A connection of the caller's own, for one read: everything read
+        through it is the record at one moment, so a call is never seen
+        without the blobs it names."""
+        db = sqlite3.connect(self.path, timeout=10, isolation_level=None)
         db.row_factory = sqlite3.Row
         try:
+            db.execute("BEGIN")
             yield db
         finally:
             db.close()
@@ -278,9 +283,12 @@ class Store:
         self._tend(db, force=True)
         due: float | None = None  # when what is written so far is committed
         while True:
+            # Wake for the commit, and for the day's prune on an idle server.
+            wait = self._pruned + PRUNE_EVERY - time.time()
+            if due is not None:
+                wait = min(wait, due - time.monotonic())
             try:
-                wait = None if due is None else max(0.0, due - time.monotonic())
-                item = self._queue.get(timeout=wait)
+                item = self._queue.get(timeout=max(0.0, wait))
             except queue.Empty:
                 item = ()
             if item is None:
@@ -293,7 +301,7 @@ class Store:
                 except Exception:  # one call's trouble must not end the recording
                     log.exception("inspector: %s", getattr(job, "__name__", job))
                 due = due or time.monotonic() + COMMIT_AFTER
-            if done is not None or (due is not None and time.monotonic() >= due):
+            if done is not None or not item or time.monotonic() >= due:
                 db.commit()
                 self._tend(db)
                 due = None
@@ -308,14 +316,16 @@ class Store:
         self, db: sqlite3.Connection, kind: str, name: str | None, size: int, data: Any
     ) -> str:
         text = _dumps(data)
-        digest = hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()[:16]
+        raw = text.encode("utf-8", "surrogatepass")
+        digest = hashlib.sha256(raw).hexdigest()[:16]
         if db.execute("SELECT 1 FROM blobs WHERE hash = ?", (digest,)).fetchone() is None:
-            if len(text) > ENTRY_MAX:
-                data = _cut(data)
+            if len(raw) > ENTRY_MAX:
+                # KEEP is bytes: as characters, at this entry's bytes per character.
+                data = _cut(data, KEEP * len(text) // len(raw))
                 if isinstance(data, dict):
-                    data["truncated"] = len(text)
-                text = _dumps(data)
-            body = zlib.compress(text.encode("utf-8", "surrogatepass"))
+                    data["truncated"] = len(raw)
+                raw = _dumps(data).encode("utf-8", "surrogatepass")
+            body = zlib.compress(raw)
             db.execute("INSERT INTO blobs VALUES (?, ?, ?, ?, ?)", (digest, body, size, kind, name))
             self._grown += len(body)
         return digest
@@ -468,7 +478,9 @@ class Store:
         run's last entry still in the chat; a call goes when what it produced
         starts past it (one that produced nothing stays while the entry
         before it does). Calls from ``before`` on, and one still open, belong
-        to a run that started since."""
+        to a run that started since. With them go their runs' decisions since
+        the last call that stays: what shaped a call now gone (a compaction),
+        and what was asked about one (an approval)."""
         rows = db.execute(
             "SELECT id, run_id, out_first, started_at, coalesce(out_last, -1) FROM calls"
             " WHERE session_id = ? AND status != 'running' AND started_at < ?",
@@ -484,10 +496,13 @@ class Store:
         if not gone:
             return
         db.executemany("DELETE FROM calls WHERE id = ?", [(row[0],) for row in gone])
-        db.execute(
-            "DELETE FROM decisions WHERE session_id = ? AND at >= ? AND at < ?",
-            (session_id, min(row[3] for row in gone), before),
-        )
+        for run in {row[1] for row in gone}:
+            last = max((row[0] for row in rows if row[1] == run and row not in gone), default=-1)
+            db.execute(
+                "DELETE FROM decisions WHERE session_id = ? AND run_id = ? AND at < ?"
+                " AND (after_call_id > ? OR (after_call_id = ? AND kind != 'approval'))",
+                (session_id, run, before, last, last),
+            )
         self._sweep(db)
 
     def _sweep(self, db: sqlite3.Connection) -> None:
@@ -517,7 +532,7 @@ class Store:
     def _tend(self, db: sqlite3.Connection, force: bool = False) -> None:
         """Prune at start, then once a day, or when the file may be past its cap."""
         now = time.time()
-        if not force and now - self._pruned < 86_400:
+        if not force and now - self._pruned < PRUNE_EVERY:
             if self._grown < CHECK_EVERY:
                 return
             self._grown = 0
@@ -545,5 +560,6 @@ class Store:
                 db.executemany(f"DELETE FROM {table} WHERE run_id = ?", oldest)
             self._sweep(db)
         db.commit()
-        db.execute("PRAGMA incremental_vacuum")
+        # It frees a page per row it returns: read them all.
+        db.execute("PRAGMA incremental_vacuum").fetchall()
         db.commit()
