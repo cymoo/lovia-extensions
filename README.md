@@ -21,6 +21,7 @@ only ones you trust.
 | [themes](themes/) | Three whole colour themes, light and dark: Folio (warm paper), Tide (deep sea-blue), Contrast (AAA text); pick one in Settings → Appearance | `lovia-themes` |
 | [usage](usage/) | How many tokens the assistant used: by day, model and chat, with costs from prices you enter | `lovia-usage` |
 | [notify](notify/) | A phone notification when a reply is ready, a run failed or the assistant waits for you, through ntfy, Bark or a webhook | `lovia-notify` |
+| [inspector](inspector/) | What each model call was sent, what changed since the call before, and why the cache missed; kept on your machine for 7 days. Needs lovia 1.2.0 | `lovia-inspector` |
 
 **To install one:** in `lovia web` (0.9.475 or later), open Settings →
 Extensions: the ones not installed yet are listed under **Official

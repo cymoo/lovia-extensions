@@ -33,6 +33,14 @@
       }
     },
     {
+      "id": "inspector",
+      "source": "lovia-inspector",
+      "description": {
+        "en": "Run inspector: what each model call was sent, and why the cache missed",
+        "zh": "运行检查：每次模型调用发出了什么，缓存为什么没命中"
+      }
+    },
+    {
       "id": "themes",
       "source": "lovia-themes",
       "description": {
