@@ -115,7 +115,8 @@ async def test_calls_are_listed_under_the_message_they_answer(
     assert [[i["n"] for i in g["items"]] for g in found["groups"]] == [[1, 2], [1]]
     one, two, three = await inspected.calls(chat)
 
-    # A user message names its first call; anything else, the call that made it.
+    # A user message names its first call; a reply, wherever in it, the call
+    # that wrote its end (lovia names a reply by its first entry).
     messages = await inspected.messages(chat)
     asked = [m for m in messages if m["role"] == "user"]
     assert [g["entry"] for g in found["groups"]] == [
@@ -125,10 +126,10 @@ async def test_calls_are_listed_under_the_message_they_answer(
         at = message["at"]
         picked = await inspected.listing(chat, run=at["run"], index=at["first"])
         assert picked["selected"] == call["id"]
-    for call in (one, two, three):
+    for call, answer in ((one, two), (two, two), (three, three)):
         detail = await inspected.detail(call["id"])
         picked = await inspected.listing(chat, run=detail["run_id"], index=detail["out_first"])
-        assert picked["selected"] == call["id"]
+        assert picked["selected"] == answer["id"]
     reply = messages[-1]["at"]
     assert (await inspected.listing(chat, run=reply["run"], index=reply["last"]))[
         "selected"
@@ -163,7 +164,7 @@ async def test_an_overflow_and_the_compaction_that_answered_it(
     detail = await inspected.detail(over["id"])
     assert detail["returned"] is None and detail["cache"] is None and detail["took"] is not None
     detail = await inspected.detail(retried["id"])
-    assert detail["cache"]["why"] == "compaction"
+    assert detail["cache"]["why"] == ["compaction"]
     assert detail["parted"]["at"] == 1 and detail["parted"]["replaced"] == 1
     assert detail["compaction"]["usage"] == {"input": 9_000, "output": 300}
     assert detail["rows"][0]["state"] == "replaced"
@@ -217,6 +218,7 @@ async def test_paused_it_records_nothing(inspected: Any, script: Any, turn: Any)
     script += [turn.said("Hi.")]
     chat = await inspected.chat("Hello")
     assert (await inspected.listing(chat))["groups"] == []
+    unseen = (await inspected.messages(chat))[-1]["at"]
 
     await client.put("/ext/inspector/status", json={"paused": False})
     script += [turn.said("Still here.")]
@@ -227,6 +229,9 @@ async def test_paused_it_records_nothing(inspected: Any, script: Any, turn: Any)
     assert detail["first"]
     assert [r["state"] for r in detail["rows"]] == ["earlier", "new"]
     assert detail["rows"][0]["count"] == 2
+    # The reply sent while paused names no call, not the one that came next.
+    found = await inspected.listing(chat, run=unseen["run"], index=unseen["first"])
+    assert len(found["groups"]) == 1 and found["selected"] is None
 
 
 async def test_clearing_deleting_and_rewinding(
@@ -262,6 +267,10 @@ async def test_clearing_deleting_and_rewinding(
     await until(gone)
     res = await client.get(f"/ext/inspector/blobs/{sent}")
     assert (res.status_code, res.json()["detail"]) == (404, "no longer kept")
+    # A chat that is gone says so; one whose record was cleared is only empty.
+    res = await client.get(f"/ext/inspector/chats/{other}")
+    assert (res.status_code, res.json()["detail"]) == (404, "no such chat")
+    assert (await inspected.listing(chat))["groups"] == []
 
     script += [turn.said("Back.")]
     again = await inspected.chat("Once more")
@@ -350,6 +359,25 @@ def test_a_miss_needs_a_cache_to_have_missed(tmp_path: Path) -> None:
     assert flagged == [False, False, False, True, False]
     with store.read() as db:
         assert report.call_detail(db, 4) is None
+
+
+def test_a_miss_names_every_cause_that_holds(tmp_path: Path) -> None:
+    store = Store(tmp_path)
+    store.start()
+    leg, now = Leg("chat", "run"), time.time()
+    sent = [
+        ([InputEntry("system", "Be brief."), InputEntry("user", "hi")], [], 0, 900),
+        ([InputEntry("system", "Be long."), InputEntry("user", "hi")], [{"name": "shell"}], 0, 900),
+        ([InputEntry("system", "Be long."), InputEntry("user", "hi")], [{"name": "shell"}], 0, 0),
+    ]
+    for n, (asked, tools, read, write) in enumerate(sent):
+        usage = Usage(input_tokens=1_000, cache_read_tokens=read, cache_write_tokens=write)
+        store.run(store.open_call, leg, now + n * 400, 1, "m", 0, asked, tools, 2)
+        store.run(store.close_call, leg, "ok", 0.1, None, usage, None, "stop", 2)
+    with store.read() as db:
+        details = [report.call_detail(db, n) for n in (2, 3)]
+    store.stop()
+    assert [d and d["cache"]["why"] for d in details] == [["tools", "system", "idle"], ["idle"]]
 
 
 def test_an_overflow_says_whether_the_run_went_on(tmp_path: Path) -> None:

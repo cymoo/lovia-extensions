@@ -447,6 +447,16 @@ class Store:
         self, db: sqlite3.Connection, leg: Leg, at: float, kind: str, data: dict[str, Any]
     ) -> None:
         """A decision of the framework's, filed after the chat's latest call."""
+        packed = json.dumps(data)
+        # A run resumed at a call it had asked about asks about it again.
+        if (
+            kind == "approval"
+            and db.execute(
+                "SELECT 1 FROM decisions WHERE session_id = ? AND kind = 'approval' AND data = ?",
+                (leg.session_id, packed),
+            ).fetchone()
+        ):
+            return
         after = leg.row
         if after is None:
             after = db.execute(
@@ -455,7 +465,7 @@ class Store:
         db.execute(
             "INSERT INTO decisions (session_id, run_id, at, after_call_id, kind, data)"
             " VALUES (?, ?, ?, ?, ?, ?)",
-            (leg.session_id, leg.run_id, at, after or 0, kind, json.dumps(data)),
+            (leg.session_id, leg.run_id, at, after or 0, kind, packed),
         )
 
     # ------------------------------------------------------------- deletes -

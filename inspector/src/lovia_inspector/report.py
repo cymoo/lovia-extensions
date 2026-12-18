@@ -158,18 +158,22 @@ def listing(
     selected = None
     if entry is not None:
         run, index = entry
-        named = next(
-            (
-                m
-                for m in messages
-                if (at := m.get("at")) and at["run"] == run and at["first"] <= index <= at["last"]
-            ),
-            None,
+        mine = [m for m in messages if (m.get("at") or {}).get("run") == run]
+        at = next(
+            (n for n, m in enumerate(mine) if m["at"]["first"] <= index <= m["at"]["last"]), None
         )
+        named = mine[at] if at is not None else None
         asked = groups.get(f"{run}:{named['at']['first']}") if named else None
         if named and named.get("role") == "user" and asked:
             selected = next(i["id"] for i in asked["items"] if i["kind"] == "call")
         else:
+            # A reply is every message up to the next of the user's, and
+            # ``index`` its first entry: the call that wrote its end answers.
+            if at is not None:
+                for m in mine[at:]:
+                    if m.get("role") == "user":
+                        break
+                    index = m["at"]["last"]
             selected = next(
                 (
                     c["id"]
@@ -324,17 +328,16 @@ def call_detail(
         ).fetchone()
         if missed(call["cache_read"], _cached(warm) if warm else 0):  # the list's rule
             idle = call["started_at"] - (prev["ended_at"] or prev["started_at"])
-            if prev["model"] != call["model"]:
-                why = "model"
-            elif tools["changed"]:
-                why = "tools"
-            elif system_changed:
-                why = "system"
-            elif parted:
-                why = "compaction" if compaction else "view"
-            else:
-                why = "idle" if idle > CACHE_TTL else None
-            cache = {"why": why, "idle": idle}
+            held = {
+                "model": prev["model"] != call["model"],
+                "tools": tools["changed"],
+                "system": system_changed,
+                "compaction": parted and compaction,
+                "view": parted and not compaction,
+                "idle": idle > CACHE_TTL,
+            }
+            # Every cause that holds; none: the request starts as the last did.
+            cache = {"why": [why for why, holds in held.items() if holds], "idle": idle}
 
     return {
         "id": call["id"],

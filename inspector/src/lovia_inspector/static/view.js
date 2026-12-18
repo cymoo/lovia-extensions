@@ -58,29 +58,39 @@ lovia.addMessages('en', {
   'inspector.m.retry': 'Retried {n}× ({why})',
   'inspector.banner.cache': 'The cache missed',
   'inspector.banner.cachePart': 'The cache covered only {p}',
-  'inspector.banner.from': 'Entry {n} on differs from the last call. {what}',
-  'inspector.why.compaction': '{what}: a compaction replaced {n} entries.',
-  'inspector.why.view': '{what}: {n} earlier entries are no longer sent.',
-  'inspector.why.system': '{what}: the system prompt changed.',
-  'inspector.why.tools': '{what}: the tools changed.',
-  'inspector.why.model': '{what}: the model changed.',
-  'inspector.why.idle': '{what}: {n} minutes since the last call, so it had likely expired.',
-  'inspector.why.none': '{what}, though the request starts as the last one did.',
+  'inspector.banner.from': 'From entry {n} on it differs from the call before. {what}',
+  'inspector.banner.why': '{what}: {why}.',
+  'inspector.why.compaction': 'a compaction replaced {n} entries',
+  'inspector.why.compaction.one': 'a compaction replaced 1 entry',
+  'inspector.why.view': '{n} earlier entries are no longer sent',
+  'inspector.why.view.one': '1 earlier entry is no longer sent',
+  'inspector.why.system': 'the system prompt changed',
+  'inspector.why.tools': 'the tools changed',
+  'inspector.why.model': 'the model changed',
+  'inspector.why.idle': '{n} minutes passed since the call before',
+  'inspector.why.idle.one': '1 minute passed since the call before',
+  'inspector.why.none': '{what}, though the request starts as the call before did.',
   'inspector.banner.length': 'The answer was cut off at max_tokens.',
   'inspector.banner.overflow': 'This request was over the model’s window; it was compacted and sent again.',
   'inspector.banner.overflowEnd': 'This request was over the model’s window, and the run failed there.',
-  'inspector.unrecorded': 'The calls for that message were not recorded: it was sent before the inspector was installed, while recording was paused, or more than {days} days ago. Pick a call on the left.',
+  'inspector.unrecorded': 'The calls for that message were not recorded: it was sent before the inspector was installed, while recording was paused, more than {days} days ago, or its record was cleared. Pick a call on the left.',
+  'inspector.deleted': 'This chat was deleted.',
   'inspector.banner.failed': 'The call failed: {error}',
-  'inspector.sent': 'Sent · against the call before',
+  'inspector.sent': 'Sent · since the call before',
   'inspector.sentFirst': 'Sent',
   'inspector.system': 'System prompt',
   'inspector.tools': '{n} tools',
+  'inspector.tools.one': '1 tool',
+  'inspector.schemas': 'Show schemas',
   'inspector.tag.same': 'unchanged',
   'inspector.tag.changed': 'changed',
   'inspector.tag.once': 'this call only',
-  'inspector.same': '{n} entries as in the last call',
+  'inspector.same': '{n} entries unchanged since the call before',
+  'inspector.same.one': '1 entry unchanged since the call before',
   'inspector.earlier': '{n} earlier entries',
+  'inspector.earlier.one': '1 earlier entry',
   'inspector.dropped': '{n} earlier entries no longer sent',
+  'inspector.dropped.one': '1 earlier entry no longer sent',
   'inspector.expand': 'Show',
   'inspector.collapse': 'Hide unchanged',
   'inspector.kind.by.user': 'Your message',
@@ -100,17 +110,19 @@ lovia.addMessages('en', {
   'inspector.kind.reminder': 'Reminder',
   'inspector.kind.entry': 'Entry',
   'inspector.chars': '{n} chars',
+  'inspector.chars.one': '1 char',
   'inspector.showAll': 'Show all',
   'inspector.gone': 'No longer kept',
-  'inspector.truncated': 'Too long to keep whole: its start and end, of {n} characters.',
+  'inspector.truncated': 'Too long to keep whole: its start and end, of {n} bytes.',
   'inspector.noText': '(no text)',
   'inspector.image': '[image {type} · {n} bytes]',
   'inspector.file': '[file {name} · {n} bytes]',
   'inspector.returned': 'The model returned {what}',
   'inspector.returnedWhy': 'The model returned {what} · ended: {why}',
   'inspector.ret.calls': '{n} tool calls',
-  'inspector.ret.oneCall': '1 tool call',
+  'inspector.ret.calls.one': '1 tool call',
   'inspector.ret.text': '{n} chars of text',
+  'inspector.ret.text.one': '1 char of text',
   'inspector.ret.and': ' and ',
   'inspector.ret.nothing': 'nothing',
   'inspector.finish.stop': 'normally',
@@ -175,27 +187,30 @@ lovia.addMessages('zh', {
   'inspector.m.retry': '重试 {n} 次（{why}）',
   'inspector.banner.cache': '缓存没有命中',
   'inspector.banner.cachePart': '缓存只命中了 {p}',
-  'inspector.banner.from': '从第 {n} 条起和上次不同，{what}',
-  'inspector.why.compaction': '{what}：压缩替换了 {n} 条。',
-  'inspector.why.view': '{what}：之前的 {n} 条不再发送。',
-  'inspector.why.system': '{what}：系统提示变了。',
-  'inspector.why.tools': '{what}：工具变了。',
-  'inspector.why.model': '{what}：换了模型。',
-  'inspector.why.idle': '{what}：距上次调用已过 {n} 分钟，缓存多半已过期。',
-  'inspector.why.none': '{what}，但发送内容的开头和上次一样。',
+  'inspector.banner.from': '从第 {n} 条起与上一次不同，{what}',
+  'inspector.banner.why': '{what}：{why}。',
+  'inspector.why.compaction': '压缩替换了 {n} 条',
+  'inspector.why.view': '之前的 {n} 条不再发送',
+  'inspector.why.system': '系统提示变了',
+  'inspector.why.tools': '工具变了',
+  'inspector.why.model': '换了模型',
+  'inspector.why.idle': '距上一次调用已过 {n} 分钟',
+  'inspector.why.none': '{what}，但发送内容的开头与上一次相同。',
   'inspector.banner.length': '回答在 max_tokens 处被截断。',
   'inspector.banner.overflow': '这次请求超出了模型窗口，随后压缩重发。',
   'inspector.banner.overflowEnd': '这次请求超出了模型窗口，运行在这里失败了。',
-  'inspector.unrecorded': '这条消息的调用没有记录：它发在安装运行检查之前、暂停记录期间，或者已超过 {days} 天。可以在左边选一次调用。',
+  'inspector.unrecorded': '这条消息的调用没有记录：它发在安装运行检查之前、暂停记录期间，已超过 {days} 天，或者记录被清除了。可以在左边选一次调用。',
+  'inspector.deleted': '这个对话已删除。',
   'inspector.banner.failed': '这次调用失败了：{error}',
   'inspector.sent': '发送内容 · 与上一次相比',
   'inspector.sentFirst': '发送内容',
   'inspector.system': '系统提示',
   'inspector.tools': '工具 {n} 个',
+  'inspector.schemas': '显示全部',
   'inspector.tag.same': '未变',
   'inspector.tag.changed': '已变',
   'inspector.tag.once': '仅本次',
-  'inspector.same': '{n} 条与上次相同',
+  'inspector.same': '{n} 条与上一次相同',
   'inspector.earlier': '之前的 {n} 条',
   'inspector.dropped': '之前的 {n} 条不再发送',
   'inspector.expand': '展开',
@@ -219,14 +234,13 @@ lovia.addMessages('zh', {
   'inspector.chars': '{n} 字',
   'inspector.showAll': '显示全部',
   'inspector.gone': '已过保留期',
-  'inspector.truncated': '内容太长，只保留了头尾（共 {n} 字）。',
+  'inspector.truncated': '内容太长，只保留了头尾（共 {n} 字节）。',
   'inspector.noText': '（没有文本）',
   'inspector.image': '[图片 {type} · {n} 字节]',
   'inspector.file': '[文件 {name} · {n} 字节]',
   'inspector.returned': '模型返回{what}',
   'inspector.returnedWhy': '模型返回{what} · 结束：{why}',
   'inspector.ret.calls': ' {n} 个工具调用',
-  'inspector.ret.oneCall': ' 1 个工具调用',
   'inspector.ret.text': ' {n} 字文本',
   'inspector.ret.and': '和',
   'inspector.ret.nothing': '空内容',
@@ -241,6 +255,10 @@ lovia.addMessages('zh', {
   'inspector.noReturn.suspended': '运行停在这里等你。',
 });
 const t = (key, params) => lovia.t(`inspector.${key}`, params);
+// English says one of a thing differently: `key.one`, for these.
+const ONE = new Set(['chars', 'tools', 'same', 'earlier', 'dropped', 'ret.calls', 'ret.text', 'why.compaction', 'why.view', 'why.idle']);
+const tn = (key, n, params) =>
+  t(n === 1 && ONE.has(key) && lovia.state.lang !== 'zh' ? `${key}.one` : key, { ...params, n: exact(n) });
 
 // A magnifier over brackets.
 const ICON =
@@ -303,11 +321,12 @@ function barTitle(item) {
   return t(item.window ? 'barWindow' : 'bar', params);
 }
 
-function CallRow({ item, largest, on, onPick }) {
+function CallRow({ item, largest, on, tab, onPick }) {
   const flags = item.flags.map((f) => t(`flag.${f}`)).join(' · ');
   let rest;
   if (item.status === 'ok') {
-    const share = Math.min(1, (item.input || 0) / (item.window || largest || 1));
+    // Against the chat's largest request: against a large window all are dots.
+    const share = Math.min(1, (item.input || 0) / (largest || 1));
     const cached = item.input ? Math.min(1, (item.cache_read || 0) / item.input) : 0;
     rest = html`<span class="inspector-bar" title=${barTitle(item)}>
       <span class="inspector-bar-fill" style=${`width:${Math.max(share * 100, 3)}%`}>
@@ -324,6 +343,7 @@ function CallRow({ item, largest, on, onPick }) {
     type="button"
     class="inspector-call"
     aria-current=${on ? 'true' : undefined}
+    tabindex=${tab ? 0 : -1}
     data-call=${item.id}
     data-status=${item.status}
     onClick=${() => onPick(item.id)}
@@ -356,6 +376,8 @@ function Calls({ list, selected, onPick }) {
     onPick(next);
     e.currentTarget.querySelector(`[data-call="${next}"]`)?.focus();
   };
+  // One stop for Tab: the call picked, or the first while none is.
+  const stop = selected ?? callsOf(list)[0]?.id;
   return html`<nav class="inspector-calls" aria-label=${t('calls')} onKeyDown=${keys}>
     ${list.groups.map((g) => {
       const on = g.items.some((i) => i.kind === 'call' && i.id === selected);
@@ -363,7 +385,7 @@ function Calls({ list, selected, onPick }) {
         <h2 title=${g.label || undefined}>${groupLabel(g)}</h2>
         ${g.items.map((item) =>
           item.kind === 'call'
-            ? html`<${CallRow} key=${item.id} item=${item} largest=${list.largest} on=${item.id === selected} onPick=${onPick} />`
+            ? html`<${CallRow} key=${item.id} item=${item} largest=${list.largest} on=${item.id === selected} tab=${item.id === stop} onPick=${onPick} />`
             : html`<${Decision} item=${item} />`,
         )}
       </section>`;
@@ -423,6 +445,13 @@ function Body({ hash }) {
   }, [blob]);
   if (blob === undefined) return null;
   if (blob === null) return html`<div class="inspector-body-gone">${t('gone')}</div>`;
+  if (blob.kind === 'tools' && !all) {
+    // Their names first: the schemas are long, and rarely what is asked.
+    return html`<div class="inspector-body">
+      <p class="inspector-names">${blob.body.map((tool) => (tool.function || tool).name).join(', ')}</p>
+      <button type="button" class="inspector-link" onClick=${() => setAll(true)}>${t('schemas')}</button>
+    </div>`;
+  }
   return html`<div class="inspector-body">
     ${blob.body.truncated && html`<div class="inspector-body-note">${t('truncated', { n: exact(blob.body.truncated) })}</div>`}
     <pre ref=${pre} class=${all ? 'all' : ''}>${bodyText(blob) || t('noText')}</pre>
@@ -475,11 +504,11 @@ function Sent({ d, expand, setExpand }) {
       ${expand && html`<button type="button" class="inspector-link" onClick=${() => setExpand(false)}>${t('collapse')}</button>`}
     </div>
     ${sys &&
-    html`<${Row} key=${sys.hash} state="system" label=${t('system')} size=${t('chars', { n: exact(sys.size) })} tag=${changed(sys.changed)} warn=${sys.changed} hash=${sys.hash} gone=${sys.gone} />`}
+    html`<${Row} key=${sys.hash} state="system" label=${t('system')} size=${tn('chars', sys.size)} tag=${changed(sys.changed)} warn=${sys.changed} hash=${sys.hash} gone=${sys.gone} />`}
     <${Row}
       key=${tools.hash}
       state="tools"
-      label=${t('tools', { n: exact(tools.count ?? 0) })}
+      label=${tn('tools', tools.count ?? 0)}
       tag=${tools.changed && delta.length ? delta.join(' ') : changed(tools.changed)}
       warn=${tools.changed}
       hash=${tools.hash}
@@ -487,7 +516,7 @@ function Sent({ d, expand, setExpand }) {
     />
     ${d.rows.map((row, i) => {
       if (row.count != null && !row.hash) {
-        const words = html`<span class="inspector-mark">┆</span><span class="inspector-row-label">${t(row.state, { n: exact(row.count) })}</span>`;
+        const words = html`<span class="inspector-mark">┆</span><span class="inspector-row-label">${tn(row.state, row.count)}</span>`;
         if (row.state === 'dropped') return html`<div class="inspector-fold" data-state="dropped">${words}</div>`;
         return html`<button type="button" class="inspector-fold" data-state=${row.state} onClick=${() => setExpand(true)}>
           ${words}<span class="inspector-fold-open">${t('expand')}</span>
@@ -498,7 +527,7 @@ function Sent({ d, expand, setExpand }) {
         state=${row.state}
         mark=${MARKS[row.state] || ''}
         label=${row.gone ? t('kind.entry') : rowLabel(row, d)}
-        size=${row.gone ? '' : t('chars', { n: exact(row.size) })}
+        size=${row.gone ? '' : tn('chars', row.size)}
         tag=${row.state === 'injected' ? t('tag.once') : null}
         hash=${row.hash}
         gone=${row.gone}
@@ -515,9 +544,11 @@ function banners(d) {
   if (d.cache) {
     const read = d.cache_read || 0;
     const what = read ? t('banner.cachePart', { p: percent(read, d.input) }) : t('banner.cache');
-    const n = d.cache.why === 'idle' ? Math.round(d.cache.idle / 60) : d.parted?.dropped;
-    const why = t(`why.${d.cache.why || 'none'}`, { what, n: exact(n) });
-    const from = d.parted && ['compaction', 'view'].includes(d.cache.why);
+    // Every cause that holds, in one sentence.
+    const whys = d.cache.why.map((why) => tn(`why.${why}`, why === 'idle' ? Math.round(d.cache.idle / 60) : d.parted?.dropped));
+    const list = new Intl.ListFormat(locale(), { type: 'conjunction' }).format(whys);
+    const why = whys.length ? t('banner.why', { what, why: list }) : t('why.none', { what });
+    const from = d.parted && d.cache.why.some((w) => w === 'compaction' || w === 'view');
     out.push(['warn', from ? t('banner.from', { n: d.parted.at, what: why }) : why]);
   }
   return out;
@@ -527,8 +558,8 @@ function returned(d) {
   if (d.status !== 'ok') return t(`noReturn.${d.status}`);
   const r = d.returned || { text: 0, calls: 0 };
   const parts = [];
-  if (r.calls) parts.push(r.calls === 1 ? t('ret.oneCall') : t('ret.calls', { n: exact(r.calls) }));
-  if (r.text) parts.push(t('ret.text', { n: exact(r.text) }));
+  if (r.calls) parts.push(tn('ret.calls', r.calls));
+  if (r.text) parts.push(tn('ret.text', r.text));
   const what = parts.join(t('ret.and')) || t('ret.nothing');
   const finish = { stop: 'stop', end_turn: 'stop', length: 'length', tool_calls: 'tools', tool_use: 'tools' }[d.finish_reason];
   if (!d.finish_reason) return t('returned', { what });
@@ -611,6 +642,13 @@ function Page({ sessionId, entry }) {
   const [detail, setDetail] = useState(null);
   const [expand, setExpand] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [deleted, setDeleted] = useState(false);
+  // The chat is gone, and its record with it.
+  const dropped = () => {
+    setDeleted(true);
+    setList(null);
+    setSelected(null);
+  };
   const [round, setRound] = useState(0); // goes up at each reload: the call is read again
   const first = useRef(true);
   const unrecorded = useRef(false);
@@ -630,8 +668,10 @@ function Page({ sessionId, entry }) {
       setSelected((now) => (ids.includes(now) ? now : next?.selected ?? fallback));
       setRound((n) => n + 1);
       first.current = false;
-    } catch {
-      setFailed(true);
+    } catch (err) {
+      if (err.status !== 404) return setFailed(true);
+      dropped();
+      call('/status').then(setStatus, () => {});
     }
   }, [sessionId, entry]);
 
@@ -640,6 +680,10 @@ function Page({ sessionId, entry }) {
     let timer = 0;
     // A run of this chat began or ended; `open`: the stream is back, read again.
     const off = lovia.on('lifecycle', ({ event, data }) => {
+      if (event === 'session_deleted' && sessionId && (data?.all || data?.session_ids?.includes(sessionId))) {
+        clearTimeout(timer);
+        return dropped();
+      }
       const mine = ['run_started', 'run_finished', 'session_rewound'].includes(event) && data?.session_id === sessionId;
       if (!mine && event !== 'open') return;
       clearTimeout(timer);
@@ -705,6 +749,7 @@ function Page({ sessionId, entry }) {
       ${t('paused')} <button type="button" class="inspector-link" onClick=${pause}>${t('resume')}</button>
     </p>`}
     ${status && !sessionId && html`<p class="inspector-line">${t('noChat')}</p>`}
+    ${deleted && html`<p class="inspector-line">${t('deleted')}</p>`}
     ${list && !some &&
     html`<div class="inspector-empty">
       <div class="inspector-empty-ring" dangerouslySetInnerHTML=${{ __html: ICON }}></div>

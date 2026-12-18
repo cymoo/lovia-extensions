@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import sqlite3
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -174,11 +175,26 @@ async def test_the_page(
     await expect(view.locator(".inspector-call-detail h2")).to_contain_text("第 1 次调用")
     await expect(groups.first.locator(".inspector-decision")).to_have_text("shell 已允许")
 
-    # 4. A normal call: what it added to the one before, one entry opened.
+    # The arrow keys move the pick and the focus together; the call left
+    # behind, still under the pointer, does not look picked.
     await rows.first.press("ArrowDown")
+    await expect(rows.nth(1)).to_have_attribute("aria-current", "true")
+    await rows.nth(1).click()
     await rows.nth(1).press("ArrowDown")
-    await rows.nth(2).press("ArrowDown")
+    await expect(rows.nth(2)).to_have_attribute("aria-current", "true")
+    await expect(rows.nth(2)).to_be_focused()
+    await expect(rows.nth(1)).to_have_css("background-color", "rgba(0, 0, 0, 0)")
+    assert [await rows.nth(n).get_attribute("tabindex") for n in range(3)] == ["-1", "-1", "0"]
+
+    # From a reply that took several calls: the one that wrote its end.
+    await page.goto(f"{home}&session={chat}", wait_until="domcontentloaded")
+    reply = page.locator('[data-part="turn"][data-role="assistant"]').first
+    await reply.hover()
+    await reply.locator('[data-action="inspector"]').click()
     await expect(rows.nth(3)).to_have_attribute("aria-current", "true")
+    await expect(groups.first).to_have_class("inspector-group on")
+
+    # 4. A normal call: what it added to the one before, one entry opened.
     sent = view.locator(".inspector-sent")
     metrics = view.locator(".inspector-metrics > div > span")
     await expect(metrics).to_contain_text(
@@ -186,7 +202,7 @@ async def test_the_page(
     )
     await expect(view.locator(".inspector-metrics .warn")).to_have_count(0)
     await expect(view.locator(".inspector-banner")).to_have_count(0)
-    await expect(sent.locator(".inspector-fold")).to_contain_text("5 条与上次相同")
+    await expect(sent.locator(".inspector-fold")).to_contain_text("5 条与上一次相同")
     await expect(sent.locator('[data-state="new"] .inspector-row-label')).to_have_text(
         ["调用 shell", "shell 的结果"]
     )
@@ -197,6 +213,23 @@ async def test_the_page(
         f"模型返回 {len(FOUND)} 字文本 · 结束：正常"
     )
     await _shot(page, f"4-normal-{scheme}")
+
+    # The tools open to their names; the schemas are one more click.
+    tools = sent.locator('[data-state="tools"]')
+    await tools.locator(".inspector-row-head").click()
+    await expect(tools.locator(".inspector-names")).to_contain_text("read_file, ")
+    await expect(tools.locator("pre")).to_have_count(0)
+    await _shot(page, f"14-tools-{scheme}")
+    await tools.get_by_role("button", name="显示全部").click()
+    await expect(tools.locator("pre")).to_contain_text("read_file")
+    await tools.locator(".inspector-row-head").click()
+    # Its tag stands under the system prompt's, with no size beside it.
+    edges = [
+        (await sent.locator(f'[data-state="{row}"] .inspector-tag').bounding_box())["x"]
+        + (await sent.locator(f'[data-state="{row}"] .inspector-tag').bounding_box())["width"]
+        for row in ("system", "tools")
+    ]
+    assert abs(edges[0] - edges[1]) < 0.5
 
     # Unchanged entries open in place, and each to its text.
     await sent.locator(".inspector-fold").click()
@@ -217,6 +250,13 @@ async def test_the_page(
     await expect(rows.nth(5).locator(".inspector-dot.on")).to_have_attribute(
         "title", "回答被截断 · 重试过"
     )
+    # A bar is drawn against the chat's largest request: this one.
+    await expect(rows.nth(5).locator(".inspector-bar-fill")).to_have_attribute(
+        "style", re.compile(r"width: ?100%")
+    )
+    await expect(rows.nth(0).locator(".inspector-bar-fill")).to_have_attribute(
+        "style", re.compile(r"width: ?[3-9]\d\.")
+    )
     await _shot(page, f"6-truncated-{scheme}")
 
     # 6. Over the window, then the compacted request that missed the cache.
@@ -231,7 +271,7 @@ async def test_the_page(
     await expect(groups.nth(2).locator(".inspector-decision")).to_contain_text("压缩 ")
     await rows.nth(6).press("ArrowDown")
     await expect(view.locator(".inspector-banner")).to_contain_text(
-        "从第 1 条起和上次不同，缓存只命中了 47%：压缩替换了"
+        "从第 1 条起与上一次不同，缓存只命中了 47%：压缩替换了"
     )
     summary = sent.locator('[data-state="replaced"]')
     await expect(summary.locator(".inspector-row-label")).to_contain_text("摘要，替换第 1–")
@@ -298,6 +338,16 @@ async def test_the_page(
     await view.get_by_role("button", name="更多").click()
     await view.get_by_role("menuitem", name="清除这个对话的记录").click()
     await expect(view.get_by_role("heading", name="这个对话还没有记录")).to_be_visible()
+
+    # 11. The chat is deleted while its page is open, and for a link to it later.
+    await page.set_viewport_size({"width": 1100, "height": 820})
+    assert (await web.client.delete(f"/api/sessions/{chat}")).status_code == 200
+    await expect(view.locator(".inspector-line")).to_have_text("这个对话已删除。")
+    await expect(view.get_by_role("heading", name="这个对话还没有记录")).to_have_count(0)
+    await page.goto(f"{home}&view=inspector/{chat}", wait_until="domcontentloaded")
+    await expect(view.locator(".inspector-line")).to_have_text("这个对话已删除。")
+    await expect(view.locator(".inspector-chat")).to_have_count(0)
+    await _shot(page, f"15-deleted-{scheme}")
     await context.close()
 
 
@@ -306,7 +356,7 @@ async def test_a_task_chat_in_english(
 ) -> None:
     """A background task is a chat of its own, inspected from its own
     messages."""
-    done = turn.said("Done.", 5_000, 20)
+    done = turn.said("9", 5_000, 20)
     script += [turn.called("spawn_subagent", {"prompt": "Count the files here"}, 6_000, 40)]
     script += [done, done]  # the chat's next turn and the task's, whichever asks first
     parent = await inspected.chat("Have a task count the files")
@@ -337,7 +387,7 @@ async def test_a_task_chat_in_english(
         ["Input 5,000", "Cached 0%", "Output 20"]
     )
     await expect(view.locator(".inspector-returned")).to_have_text(
-        "The model returned 5 chars of text · ended: normally"
+        "The model returned 1 char of text · ended: normally"
     )
     await expect(view.locator(".inspector-foot")).to_contain_text("on this machine only")
     await _shot(page, "12-task-en")

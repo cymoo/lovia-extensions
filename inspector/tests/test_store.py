@@ -229,6 +229,23 @@ def test_clearing_a_chat_keeps_the_others(store: Store) -> None:
     assert table(store, "SELECT count(*) FROM blobs") == [(0,)]
 
 
+def test_a_call_asked_about_twice_is_one_approval(store: Store) -> None:
+    """A run suspended at an approval asks again when it resumes: the same
+    call, in a leg of its own."""
+    asked = {"call_id": "c1", "name": "shell"}
+    first, resumed = Leg("chat", "run"), Leg("chat", "run")
+    call(store, first, [SYSTEM])
+    store.run(store.decide, first, time.time(), "approval", asked)
+    store.run(store.decide, resumed, time.time(), "approval", asked)
+    store.run(store.decide, resumed, time.time(), "approval", {"call_id": "c2", "name": "shell"})
+    store.run(store.decide, Leg("other", "run-2"), time.time(), "approval", asked)
+    assert table(store, "SELECT session_id, after_call_id FROM decisions ORDER BY id") == [
+        ("chat", 1),
+        ("chat", 1),
+        ("other", 0),
+    ]
+
+
 def test_a_rewind_deletes_the_calls_it_cut(store: Store) -> None:
     now = time.time()
     first, second = Leg("chat", "run-1"), Leg("chat", "run-2")
