@@ -21,7 +21,6 @@ import queue
 import sqlite3
 import threading
 import time
-import weakref
 import zlib
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
@@ -49,6 +48,11 @@ ENTRY_MAX = 256_000
 KEEP = 64_000
 #: Written bytes between two looks at the file's size.
 CHECK_EVERY = 8 * 1024 * 1024
+#: Seconds of writes one commit takes in: a read waits for its own (``flush``).
+COMMIT_AFTER = 1.0
+#: A call's list of entries is kept in runs of this many, each stored once:
+#: a transcript only grows at its end, so calls share all but the last run.
+CHUNK = 64
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS blobs (
@@ -59,7 +63,8 @@ CREATE TABLE IF NOT EXISTS calls (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     session_id TEXT NOT NULL, run_id TEXT NOT NULL, turn INTEGER,
     started_at REAL NOT NULL, ended_at REAL, status TEXT NOT NULL, model TEXT,
-    view BLOB NOT NULL, tools_hash TEXT NOT NULL, injected INTEGER NOT NULL,
+    view BLOB NOT NULL, chunks INTEGER NOT NULL, tools_hash TEXT NOT NULL,
+    injected INTEGER NOT NULL,
     input_tokens INTEGER, output_tokens INTEGER, cache_read INTEGER, cache_write INTEGER,
     context_window INTEGER, finish_reason TEXT, retries TEXT, error TEXT,
     out_first INTEGER, out_last INTEGER, returned TEXT
@@ -137,18 +142,48 @@ def unpack(body: bytes) -> Any:
     return json.loads(zlib.decompress(body))
 
 
-def pack_view(hashes: list[str]) -> bytes:
-    return zlib.compress(json.dumps(hashes, separators=(",", ":")).encode())
+def _shared(a: list[int], b: list[int]) -> int:
+    """How many items the two lists start with in common."""
+    low, high = 0, min(len(a), len(b))
+    if a[:high] == b[:high]:
+        return high
+    while low < high:  # slices compare in C: no walk in Python
+        mid = (low + high + 1) // 2
+        if a[:mid] == b[:mid]:
+            low = mid
+        else:
+            high = mid - 1
+    return low
+
+
+def _pack(hashes: list[str]) -> bytes:
+    return bytes.fromhex("".join(hashes))
+
+
+def _hashes(packed: bytes) -> list[str]:
+    text = packed.hex()
+    return [text[at : at + 16] for at in range(0, len(text), 16)]
+
+
+def read_view(db: sqlite3.Connection, view: bytes, chunks: int) -> list[str]:
+    """The hashes of the entries a call sent, in order. Its first ``chunks``
+    hashes name blobs that each hold :data:`CHUNK` of them."""
+    hashes = _hashes(view)
+    out: list[str] = []
+    for digest in hashes[:chunks]:
+        (body,) = db.execute("SELECT body FROM blobs WHERE hash = ?", (digest,)).fetchone()
+        out += _hashes(body)
+    return out + hashes[chunks:]
 
 
 @dataclass(eq=False)
 class Leg:
     """One core run. ``live`` belongs to the loop, the rest to the worker.
 
-    The hash cache is per leg, never per run id: a resumed run keeps its id
-    and has all-new entry objects. An entry made for one call only (a
-    reminder, a compaction's stand-in) may give its ``id`` to a later object,
-    so a hit counts only while the weak reference still is that entry.
+    A call's entries are mostly the last call's, the same objects in the same
+    places, so only what follows the part the two share is serialised and
+    hashed. ``sent`` holds the last call's entries themselves: while it does,
+    none of their ``id``\\ s can pass to a new object.
     """
 
     session_id: str
@@ -157,7 +192,11 @@ class Leg:
     live: bool = False
     #: The leg's latest call, open or closed.
     row: int | None = None
-    cache: dict[int, tuple[weakref.ref[Any], str]] = field(default_factory=dict)
+    #: The last call's entries, their ``id``\\ s and their hashes.
+    sent: tuple[list[Any], list[int], list[str]] = field(default_factory=lambda: ([], [], []))
+    #: The chunks and the tool list already stored, by content.
+    stored: dict[bytes, str] = field(default_factory=dict)
+    tools: tuple[list[Any], str] | None = None
     names: dict[str, str] = field(default_factory=dict)
     retries: list[dict[str, Any]] = field(default_factory=list)
     epoch: int = -1
@@ -237,15 +276,27 @@ class Store:
     def _work(self) -> None:
         db = self._connect()
         self._tend(db, force=True)
-        while (item := self._queue.get()) is not None:
-            job, args, done = item
+        due: float | None = None  # when what is written so far is committed
+        while True:
             try:
-                job(db, *args)
-            except Exception:  # one call's trouble must not end the recording
-                log.exception("inspector: %s", getattr(job, "__name__", job))
-            if done is not None or self._queue.empty():
+                wait = None if due is None else max(0.0, due - time.monotonic())
+                item = self._queue.get(timeout=wait)
+            except queue.Empty:
+                item = ()
+            if item is None:
+                break
+            done = None
+            if item:
+                job, args, done = item
+                try:
+                    job(db, *args)
+                except Exception:  # one call's trouble must not end the recording
+                    log.exception("inspector: %s", getattr(job, "__name__", job))
+                due = due or time.monotonic() + COMMIT_AFTER
+            if done is not None or (due is not None and time.monotonic() >= due):
                 db.commit()
                 self._tend(db)
+                due = None
             if done is not None:
                 done.set()
         db.commit()
@@ -269,13 +320,14 @@ class Store:
             self._grown += len(body)
         return digest
 
-    def _entry(self, db: sqlite3.Connection, leg: Leg, entry: Any) -> str:
-        hit = leg.cache.get(id(entry))
-        if hit is not None and hit[0]() is entry:
-            return hit[1]
-        digest = self._blob(db, *project(entry, leg.names))
-        with contextlib.suppress(TypeError):  # an entry type that takes no weak reference
-            leg.cache[id(entry)] = (weakref.ref(entry), digest)
+    def _chunk(self, db: sqlite3.Connection, leg: Leg, packed: bytes) -> str:
+        digest = leg.stored.get(packed)
+        if digest is None:
+            digest = leg.stored[packed] = hashlib.sha256(packed).hexdigest()[:16]
+            db.execute(
+                "INSERT OR IGNORE INTO blobs VALUES (?, ?, ?, 'view', NULL)",
+                (digest, packed, CHUNK),
+            )
         return digest
 
     def open_call(
@@ -291,14 +343,28 @@ class Store:
         out_first: int,
     ) -> None:
         if leg.epoch != self._epoch:
-            leg.cache.clear()
+            leg.sent = ([], [], [])
+            leg.stored.clear()
+            leg.tools = None
             leg.epoch = self._epoch
-        packed = pack_view([self._entry(db, leg, entry) for entry in entries])
-        tools_hash = self._blob(db, "tools", None, len(tools), tools)
+        ids = list(map(id, entries))
+        same = _shared(leg.sent[1], ids)
+        hashes = leg.sent[2][:same] + [
+            self._blob(db, *project(entry, leg.names)) for entry in entries[same:]
+        ]
+        leg.sent = (entries, ids, hashes)
+        whole = len(hashes) - len(hashes) % CHUNK
+        view = [
+            self._chunk(db, leg, _pack(hashes[at : at + CHUNK])) for at in range(0, whole, CHUNK)
+        ]
+        packed = _pack(view + hashes[whole:])
+        if leg.tools is None or leg.tools[0] != tools:
+            leg.tools = (tools, self._blob(db, "tools", None, len(tools), tools))
         leg.retries = []
         leg.row = db.execute(
             "INSERT INTO calls (session_id, run_id, turn, started_at, status, model, view,"
-            " tools_hash, injected, out_first) VALUES (?, ?, ?, ?, 'running', ?, ?, ?, ?, ?)",
+            " chunks, tools_hash, injected, out_first)"
+            " VALUES (?, ?, ?, ?, 'running', ?, ?, ?, ?, ?, ?)",
             (
                 leg.session_id,
                 leg.run_id,
@@ -306,7 +372,8 @@ class Store:
                 at,
                 model,
                 packed,
-                tools_hash,
+                len(view),
+                leg.tools[1],
                 injected,
                 out_first,
             ),
@@ -398,16 +465,22 @@ class Store:
         self, db: sqlite3.Connection, session_id: str, kept: dict[str, int], before: float
     ) -> None:
         """The chat was rewound: delete the calls it cut. ``kept`` is each
-        run's last entry still in the chat; a call stays when its output
-        starts no later than just past it (a call that failed produced
-        nothing). Calls from ``before`` on, and one still open, belong to a
-        run that started since."""
+        run's last entry still in the chat; a call goes when what it produced
+        starts past it (one that produced nothing stays while the entry
+        before it does). Calls from ``before`` on, and one still open, belong
+        to a run that started since."""
         rows = db.execute(
-            "SELECT id, run_id, out_first, started_at FROM calls"
+            "SELECT id, run_id, out_first, started_at, coalesce(out_last, -1) FROM calls"
             " WHERE session_id = ? AND status != 'running' AND started_at < ?",
             (session_id, before),
         ).fetchall()
-        gone = [row for row in rows if row[2] > kept.get(row[1], -2) + 1]
+
+        def cut(row: Any) -> bool:
+            _, run, first, _, last = row
+            still = kept.get(run, -1)
+            return first > still if last >= first else first > still + 1
+
+        gone = [row for row in rows if cut(row)]
         if not gone:
             return
         db.executemany("DELETE FROM calls WHERE id = ?", [(row[0],) for row in gone])
@@ -420,9 +493,15 @@ class Store:
     def _sweep(self, db: sqlite3.Connection) -> None:
         """Delete the blobs no call names any more."""
         live: set[str] = set()
-        for view, tools_hash in db.execute("SELECT view, tools_hash FROM calls"):
-            live.update(unpack(view))
+        chunks: set[str] = set()
+        for view, n, tools_hash in db.execute("SELECT view, chunks, tools_hash FROM calls"):
+            hashes = _hashes(view)
+            chunks.update(hashes[:n])
+            live.update(hashes[n:])
             live.add(tools_hash)
+        for digest in chunks:
+            live.update(read_view(db, bytes.fromhex(digest), 1))
+        live |= chunks
         gone = [(h,) for (h,) in db.execute("SELECT hash FROM blobs") if h not in live]
         if gone:
             db.executemany("DELETE FROM blobs WHERE hash = ?", gone)

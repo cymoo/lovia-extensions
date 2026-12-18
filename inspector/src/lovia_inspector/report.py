@@ -8,7 +8,7 @@ import json
 import sqlite3
 from typing import Any
 
-from .store import unpack
+from .store import read_view, unpack
 
 #: Longest label of a group: the start of its message.
 LABEL_MAX = 60
@@ -75,10 +75,10 @@ def listing(
     def sent(call: Any) -> dict[str, Any]:
         """A run that has not finished names no message yet: what its call
         was sent last, when that is a message."""
-        view, injected = db.execute(
-            "SELECT view, injected FROM calls WHERE id = ?", (call["id"],)
+        view, chunks, injected = db.execute(
+            "SELECT view, chunks, injected FROM calls WHERE id = ?", (call["id"],)
         ).fetchone()
-        hashes = unpack(view)
+        hashes = read_view(db, view, chunks)
         asked = blob(db, hashes[-1 - injected]) if len(hashes) > injected else None
         if asked is None or asked["kind"] != "user":
             return {}
@@ -258,8 +258,8 @@ def call_detail(
         "SELECT * FROM calls WHERE session_id = ? AND id < ? ORDER BY id DESC LIMIT 1",
         (call["session_id"], call_id),
     ).fetchone()
-    view = unpack(call["view"])
-    before = unpack(prev["view"]) if prev else None
+    view = read_view(db, call["view"], call["chunks"])
+    before = read_view(db, prev["view"], prev["chunks"]) if prev else None
     meta = _meta(db, [*view, call["tools_hash"], *(before[:1] if before else [])])
     system, body = _split(view, call["injected"], meta)
     old_system, old_body = _split(before, prev["injected"], meta) if before else (None, None)
@@ -359,7 +359,7 @@ def call_detail(
 
 
 def blob(db: sqlite3.Connection, digest: str) -> dict[str, Any] | None:
-    row = db.execute("SELECT * FROM blobs WHERE hash = ?", (digest,)).fetchone()
+    row = db.execute("SELECT * FROM blobs WHERE hash = ? AND kind != 'view'", (digest,)).fetchone()
     if row is None:
         return None
     return {

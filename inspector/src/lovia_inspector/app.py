@@ -61,6 +61,7 @@ def build_router(store: Store, api: Any) -> APIRouter:
         entry = (run, index) if run is not None and index is not None else None
 
         def read() -> dict[str, Any]:
+            store.flush()  # a run that just ended is read as ended
             with store.read() as db:
                 return report.listing(db, session_id, detail, entry)
 
@@ -68,6 +69,7 @@ def build_router(store: Store, api: Any) -> APIRouter:
 
     @router.get("/calls/{call_id}")
     def call(call_id: int, expand: bool = False) -> dict[str, Any]:
+        store.flush()
         with store.read() as db:
             found = report.call_detail(db, call_id, expand)
         if found is None:
