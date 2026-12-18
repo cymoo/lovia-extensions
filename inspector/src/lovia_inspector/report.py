@@ -26,11 +26,9 @@ def _cached(row: Any) -> int:
     return (row["cache_read"] or 0) + (row["cache_write"] or 0)
 
 
-def _label(message: dict[str, Any] | None) -> str | None:
-    if message is None:
-        return None
+def _label(message: dict[str, Any]) -> str | None:
     text = " ".join(str(message.get("content") or "").split())
-    return text[: LABEL_MAX - 1] + "…" if len(text) > LABEL_MAX else text
+    return (text[: LABEL_MAX - 1] + "…" if len(text) > LABEL_MAX else text) or None
 
 
 def _took(row: Any) -> float | None:
@@ -66,10 +64,6 @@ def listing(
             own = heads.setdefault(at["run"], [])
             if not own or m.get("origin") in (None, "user"):
                 own.append(m)
-    # A run that has not finished names no message yet: its newest one.
-    unplaced = next(
-        (m for m in reversed(messages) if m.get("role") == "user" and not m.get("at")), None
-    )
 
     def head(call: Any) -> dict[str, Any] | None:
         own = heads.get(call["run_id"])
@@ -77,6 +71,21 @@ def listing(
             return None
         fit = [m for m in own if m["at"]["first"] <= call["out_first"]]
         return fit[-1] if fit else own[0]
+
+    def sent(call: Any) -> dict[str, Any]:
+        """A run that has not finished names no message yet: what its call
+        was sent last, when that is a message."""
+        view, injected = db.execute(
+            "SELECT view, injected FROM calls WHERE id = ?", (call["id"],)
+        ).fetchone()
+        hashes = unpack(view)
+        asked = blob(db, hashes[-1 - injected]) if len(hashes) > injected else None
+        if asked is None or asked["kind"] != "user":
+            return {}
+        content = asked["body"]["content"]
+        if not isinstance(content, str):
+            content = " ".join(part.get("text") or "" for part in content)
+        return {"content": content, "origin": asked["name"]}
 
     def decision(row: Any) -> dict[str, Any]:
         data = json.loads(row["data"])
@@ -105,10 +114,11 @@ def listing(
         m = head(call)
         key = f"{call['run_id']}:{m['at']['first'] if m else ''}"
         if key not in groups:
+            asked = m or sent(call)
             groups[key] = {
                 "key": key,
-                "label": _label(m or unplaced),
-                "mine": (m or unplaced or {}).get("origin") in (None, "user"),
+                "label": _label(asked),
+                "mine": asked.get("origin") in (None, "user"),
                 "entry": {"run": m["at"]["run"], "index": m["at"]["first"]} if m else None,
                 "items": [],
                 "calls": 0,

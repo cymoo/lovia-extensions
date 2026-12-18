@@ -1,0 +1,505 @@
+/* The Run inspector. Every colour, radius and timing is one of lovia's
+   public --lv- tokens, so light, dark and a deployer's theme all hold. */
+
+.inspector {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 8px 4px 24px;
+  color: var(--lv-ink);
+}
+.inspector-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-height: 32px;
+}
+.inspector-head h1 {
+  flex: none;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.inspector-chat {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--lv-muted);
+}
+.inspector-head .sp {
+  flex: 1;
+}
+.inspector-line,
+.inspector-foot {
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: var(--lv-muted);
+}
+.inspector-foot {
+  margin-top: 32px;
+  font-size: 12px;
+  color: var(--lv-muted-2);
+}
+.inspector-link {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lv-accent-text);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.inspector-link:hover {
+  text-decoration: underline;
+}
+.inspector :is(button, [tabindex]):focus-visible {
+  outline: 2px solid var(--lv-muted);
+  outline-offset: -2px;
+}
+
+/* -- the ⋯ menu -- */
+.inspector-menu {
+  position: relative;
+  align-self: center;
+}
+.inspector-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lv-radius-sm);
+  background: none;
+  color: var(--lv-muted);
+  cursor: pointer;
+  transition: background var(--lv-t-fast), color var(--lv-t-fast);
+}
+.inspector-icon:hover,
+.inspector-icon[aria-expanded="true"] {
+  background: var(--lv-surface-2);
+  color: var(--lv-ink);
+}
+.inspector-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.inspector-menu-list {
+  position: absolute;
+  z-index: 5;
+  top: 32px;
+  right: 0;
+  min-width: 230px;
+  padding: 4px;
+  border: 1px solid var(--lv-float-border);
+  border-radius: var(--lv-radius);
+  background: var(--lv-float-bg);
+  box-shadow: var(--lv-shadow-md);
+  backdrop-filter: blur(14px);
+}
+.inspector-menu-list button {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--lv-radius-sm);
+  background: none;
+  color: var(--lv-ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.inspector-menu-list button:hover:enabled {
+  background: var(--lv-surface-3);
+}
+.inspector-menu-list button:disabled {
+  color: var(--lv-muted-2);
+  cursor: default;
+}
+.inspector-menu-foot {
+  margin-top: 4px;
+  padding: 7px 10px 4px;
+  border-top: 1px solid var(--lv-border);
+  font-size: 12px;
+  color: var(--lv-muted-2);
+  white-space: nowrap;
+}
+
+/* -- two columns: the calls, then the one picked -- */
+.inspector-cols {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+  margin-top: 18px;
+}
+.inspector-left {
+  position: sticky;
+  top: 0;
+  max-height: calc(100vh - var(--lv-topbar-h) - 96px);
+  overflow-y: auto;
+}
+.inspector-group + .inspector-group {
+  margin-top: 14px;
+}
+.inspector-group h2 {
+  margin: 0 0 2px;
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 22px;
+  color: var(--lv-muted);
+}
+.inspector-group.on h2 {
+  font-weight: 620;
+  color: var(--lv-ink);
+}
+.inspector-call {
+  display: grid;
+  grid-template-columns: 6px 16px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--lv-radius-sm);
+  background: none;
+  color: var(--lv-muted);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--lv-t-fast);
+}
+.inspector-call:hover {
+  background: var(--lv-surface-2);
+}
+.inspector-call[aria-current="true"] {
+  background: var(--lv-surface-2);
+  color: var(--lv-ink);
+  font-weight: 600;
+}
+[data-theme="dark"] .inspector-call[aria-current="true"] {
+  background: var(--lv-surface-3);
+}
+/* The arrow keys move the pick with the focus: its fill already shows both. */
+.inspector .inspector-call[aria-current="true"]:focus-visible {
+  outline: 0;
+}
+.inspector-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.inspector-dot.on {
+  background: var(--lv-warn);
+}
+.inspector-call-n {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+/* Input against the window; the part read from cache is the darker one. */
+.inspector-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--lv-border) 70%, transparent);
+}
+.inspector-bar-fill {
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--lv-muted-2);
+}
+.inspector-bar-cached {
+  display: block;
+  height: 100%;
+  background: var(--lv-muted);
+}
+.inspector-call-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--lv-muted);
+  white-space: nowrap;
+}
+.inspector-call-state.warn,
+.inspector-metrics .warn,
+.inspector-returned.warn {
+  color: var(--lv-warn);
+}
+.inspector-decision {
+  padding: 0 8px 0 38px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 22px;
+  color: var(--lv-muted-2);
+}
+.inspector-spin {
+  flex: none;
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--lv-border-strong);
+  border-top-color: var(--lv-muted);
+  border-radius: 50%;
+  animation: inspector-spin calc(var(--lv-t-slow) * 3) linear infinite;
+}
+@keyframes inspector-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* -- one call -- */
+.inspector-call-detail header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.inspector-call-detail h2 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 620;
+  line-height: 22px;
+}
+.inspector-metrics {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--lv-ink-2);
+}
+/* A dot before each figure, in a margin the box clips: none starts a line. */
+.inspector-metrics > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 0;
+  margin-left: -17px;
+}
+.inspector-metrics > div > span {
+  position: relative;
+  padding-left: 17px;
+  white-space: nowrap;
+}
+.inspector-metrics > div > span::before {
+  content: "·";
+  position: absolute;
+  left: 6px;
+  color: var(--lv-muted-2);
+}
+.inspector-banner {
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--lv-warn-border);
+  border-radius: var(--lv-radius-sm);
+  background: var(--lv-warn-soft);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.inspector-banner.danger {
+  border-color: var(--lv-danger-border);
+  background: var(--lv-danger-soft);
+}
+.inspector-sent {
+  margin-top: 20px;
+}
+.inspector-sent-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 8px 6px;
+  border-bottom: 1px solid var(--lv-border);
+}
+.inspector-sent-head h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--lv-muted);
+}
+.inspector-row,
+.inspector-fold {
+  border-bottom: 1px solid var(--lv-border);
+}
+.inspector-row-head,
+.inspector-fold {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 7px 8px;
+  border-width: 0;
+  background: none;
+  color: var(--lv-ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+.inspector-row-head:enabled,
+button.inspector-fold {
+  cursor: pointer;
+}
+.inspector-row-head:enabled:hover,
+button.inspector-fold:hover {
+  background: var(--lv-surface-2);
+}
+.inspector-mark {
+  font-family: var(--lv-mono);
+  font-size: 12.5px;
+  text-align: center;
+  color: var(--lv-muted);
+}
+[data-state="replaced"] .inspector-mark {
+  color: var(--lv-warn);
+}
+.inspector-row-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inspector-row:is([data-state="same"], [data-state="earlier"]) .inspector-row-label,
+.inspector-row-head:disabled .inspector-row-label {
+  color: var(--lv-muted);
+}
+.inspector-size {
+  min-width: 64px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--lv-muted-2);
+  white-space: nowrap;
+}
+.inspector-tag {
+  padding: 0 6px;
+  border-radius: var(--lv-radius-xs);
+  background: var(--lv-surface-2);
+  font-size: 11.5px;
+  line-height: 18px;
+  color: var(--lv-muted);
+  white-space: nowrap;
+}
+.inspector-tag.warn {
+  background: var(--lv-warn-soft);
+  color: var(--lv-warn);
+}
+/* Entries left out of the list, as one line where they were. */
+.inspector-fold {
+  border-bottom-width: 1px;
+  font-size: 12.5px;
+}
+.inspector-fold .inspector-row-label {
+  color: var(--lv-muted);
+}
+.inspector-fold-open {
+  grid-column: 4;
+  font-size: 12px;
+  color: var(--lv-accent-text);
+}
+.inspector-body,
+.inspector-body-gone {
+  margin: 0 8px 10px 30px;
+}
+.inspector-body pre {
+  max-height: 264px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: hidden;
+  border-radius: var(--lv-radius-sm);
+  background: var(--lv-surface-2);
+  font-family: var(--lv-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--lv-ink-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.inspector-body pre.all {
+  max-height: none;
+}
+.inspector-body .inspector-link {
+  margin-top: 6px;
+}
+.inspector-body-note,
+.inspector-body-gone {
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--lv-muted);
+}
+.inspector-returned {
+  margin: 0;
+  padding: 9px 8px 0 30px;
+  font-size: 13px;
+  color: var(--lv-muted);
+}
+
+/* -- nothing yet -- */
+.inspector-empty {
+  margin-top: 72px;
+  text-align: center;
+}
+.inspector-empty-ring {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--lv-surface-2);
+  color: var(--lv-muted);
+}
+.inspector-empty-ring svg {
+  width: 20px;
+  height: 20px;
+}
+.inspector-empty h2 {
+  margin: 14px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.inspector-empty p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--lv-muted);
+}
+.inspector-empty ~ .inspector-foot {
+  text-align: center;
+}
+
+/* -- narrow: the calls above the one picked -- */
+@media (max-width: 720px) {
+  .inspector-cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .inspector-left {
+    position: static;
+    max-height: 180px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--lv-border);
+  }
+}
