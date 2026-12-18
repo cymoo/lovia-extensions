@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lovia-inspector"
+version = "0.1.0"
+description = "Run inspector for lovia web: what the model was sent on each call, and what changed since the call before"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+# Nothing: never lovia, httpx, pydantic or fastapi. `pip install --target`
+# would put a second copy beside the extension.
+dependencies = []
+
+[project.optional-dependencies]
+# The lovia it runs on, checked before it is installed or loaded; no install
+# asks for this extra. 1.2.0: events.ModelCallStarted (the request each model
+# call sends), MessageCompleted.finish_reason, CompactionNotice.usage.
+host = ["lovia[web]>=1.2.0"]
+
+[project.urls]
+Repository = "https://github.com/cymoo/lovia-extensions"
+
+[project.entry-points."lovia.web.extensions"]
+inspector = "lovia_inspector:extension"  # the name is the extension's id
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+lovia_inspector = ["static/*"]
