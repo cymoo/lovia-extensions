@@ -15,9 +15,9 @@ dependencies = []
 
 [project.optional-dependencies]
 # The lovia it runs on, checked before it is installed or loaded; no install
-# asks for this extra. 1.2.0: events.ModelCallStarted (the request each model
-# call sends), MessageCompleted.finish_reason, CompactionNotice.usage.
-host = ["lovia[web]>=1.2.0"]
+# asks for this extra. 1.3.0: events.ModelCallCompleted and ModelCallRetrying
+# by these names, and a RunFailed for a run whose task was cancelled.
+host = ["lovia[web]>=1.3.0"]
 
 [project.urls]
 Repository = "https://github.com/cymoo/lovia-extensions"

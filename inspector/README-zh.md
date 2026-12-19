@@ -15,7 +15,7 @@
 https://github.com/cymoo/lovia-extensions/tree/main/inspector
 ```
 
-然后重启 `lovia web`。需要 lovia 1.2.0 或更新。安装之前的运行不在记录里。
+然后重启 `lovia web`。需要 lovia 1.3.0 或更新。安装之前的运行不在记录里。
 
 ## 页面
 

@@ -9,7 +9,6 @@ the loop never changes an entry after appending it.
 from __future__ import annotations
 
 import time
-from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -34,8 +33,8 @@ def _notice(notice: events.CompactionNotice) -> dict[str, Any]:
     }
 
 
-def hooks_for(store: Store, leg: Leg) -> tuple[AgentHooks, Callable[[], Awaitable[None]]]:
-    """The hooks of one core run, and what to await when it ends."""
+def hooks_for(store: Store, leg: Leg) -> AgentHooks:
+    """The hooks of one core run."""
     hooks = AgentHooks()
     started = 0.0
 
@@ -46,7 +45,7 @@ def hooks_for(store: Store, leg: Leg) -> tuple[AgentHooks, Callable[[], Awaitabl
     @hooks.on(events.ModelCallStarted)
     def opened(ev: events.ModelCallStarted, ctx: RunContext[Any]) -> None:
         nonlocal started
-        if leg.live:  # no MessageCompleted came: the request overflowed the window
+        if leg.live:  # no ModelCallCompleted came: the request overflowed the window
             close("overflow")
         if store.paused:
             return
@@ -64,13 +63,13 @@ def hooks_for(store: Store, leg: Leg) -> tuple[AgentHooks, Callable[[], Awaitabl
             len(ctx.run_entries),  # where what it produces will start
         )
 
-    @hooks.on(events.ModelRetrying)
-    def retrying(ev: events.ModelRetrying, ctx: RunContext[Any]) -> None:
+    @hooks.on(events.ModelCallRetrying)
+    def retrying(ev: events.ModelCallRetrying, ctx: RunContext[Any]) -> None:
         if leg.live:
             store.put(store.retry, leg, ev.attempt, ev.delay, ev.error)
 
-    @hooks.on(events.MessageCompleted)
-    def completed(ev: events.MessageCompleted, ctx: RunContext[Any]) -> None:
+    @hooks.on(events.ModelCallCompleted)
+    def completed(ev: events.ModelCallCompleted, ctx: RunContext[Any]) -> None:
         if leg.live:
             # The transcript already holds what the call produced.
             last = len(ctx.run_entries) - 1
@@ -81,7 +80,8 @@ def hooks_for(store: Store, leg: Leg) -> tuple[AgentHooks, Callable[[], Awaitabl
         if not leg.live:
             return
         if isinstance(ev.error, RunCancelled):
-            close("cancelled")
+            # A stop has no cause; a run whose task was cancelled under it does.
+            close("cut" if ev.error.__cause__ else "cancelled")
         elif isinstance(ev.error, RunSuspended):
             close("suspended")
         elif isinstance(ev.error, ContextOverflowError):  # and nothing made it fit
@@ -101,11 +101,7 @@ def hooks_for(store: Store, leg: Leg) -> tuple[AgentHooks, Callable[[], Awaitabl
             kind, data = "approval", {"call_id": ev.call.id, "name": ev.call.name}
         store.put(store.decide, leg, time.time(), kind, data)
 
-    async def teardown() -> None:
-        if leg.live:  # a hard cancel sends no RunFailed
-            close("cut")
-
-    return hooks, teardown
+    return hooks
 
 
 @dataclass(frozen=True)
@@ -118,5 +114,4 @@ class Recording:
     async def setup(self, ctx: RunContext[Any]) -> PluginInstance:
         if ctx.session_id is None or ctx.run_id is None:
             return PluginInstance()
-        hooks, teardown = hooks_for(self.store, Leg(ctx.session_id, ctx.run_id))
-        return PluginInstance(hooks=hooks, aclose=teardown)
+        return PluginInstance(hooks=hooks_for(self.store, Leg(ctx.session_id, ctx.run_id)))

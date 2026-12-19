@@ -3,6 +3,7 @@ is recorded."""
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
@@ -47,10 +48,18 @@ def statuses(store: Store) -> list[tuple[str, str | None]]:
         return [tuple(row) for row in db.execute("SELECT status, error FROM calls ORDER BY id")]
 
 
+def torn_down() -> RunCancelled:
+    """What hooks get when the run's task was cancelled under it."""
+    error = RunCancelled("the run's task was cancelled")
+    error.__cause__ = asyncio.CancelledError()
+    return error
+
+
 @pytest.mark.parametrize(
     ("error", "status", "message"),
     [
         (RunCancelled("user requested stop"), "cancelled", None),
+        (torn_down(), "cut", None),
         (RunSuspended("waiting"), "suspended", None),
         (ProviderError("Bad key", status_code=401), "failed", "Bad key"),
         # Over the window, and no compaction made it fit: the run ended there.
@@ -60,20 +69,21 @@ def statuses(store: Store) -> list[tuple[str, str | None]]:
 async def test_a_run_that_ends_in_a_call_closes_it(
     store: Store, error: Exception, status: str, message: str | None
 ) -> None:
-    hooks, teardown = hooks_for(store, Leg("chat", "run"))
+    hooks = hooks_for(store, Leg("chat", "run"))
     await hooks.dispatch(started(), CTX)
     assert statuses(store) == [("running", None)]
     await hooks.dispatch(events.RunFailed(error=error), CTX)
-    await teardown()
     ((recorded, said),) = statuses(store)
     assert recorded == status and (message is None or message in str(said))
 
 
 async def test_a_call_with_no_answer_before_the_next_overflowed(store: Store) -> None:
-    hooks, teardown = hooks_for(store, Leg("chat", "run"))
+    hooks = hooks_for(store, Leg("chat", "run"))
     await hooks.dispatch(started(), CTX)
     await hooks.dispatch(started(), CTX)
-    done = events.MessageCompleted(
+    done = events.ModelCallCompleted(
+        agent=None,  # type: ignore[arg-type]
+        turn=1,
         entries=[AssistantTextEntry("hello")],
         usage=Usage(input_tokens=10, output_tokens=2),
         context_window=1000,
@@ -82,19 +92,11 @@ async def test_a_call_with_no_answer_before_the_next_overflowed(store: Store) ->
     await hooks.dispatch(done, CTX)
     # A run that failed after its last call closed changes nothing.
     await hooks.dispatch(events.RunFailed(error=RunCancelled("stop")), CTX)
-    await teardown()
     assert statuses(store) == [("overflow", None), ("ok", None)]
 
 
-async def test_a_run_torn_down_mid_call_was_cut(store: Store) -> None:
-    hooks, teardown = hooks_for(store, Leg("chat", "run"))
-    await hooks.dispatch(started(), CTX)
-    await teardown()  # a hard cancel sends no RunFailed
-    assert statuses(store) == [("cut", None)]
-
-
 async def test_paused_mid_run_the_open_call_still_closes(store: Store) -> None:
-    hooks, _ = hooks_for(store, Leg("chat", "run"))
+    hooks = hooks_for(store, Leg("chat", "run"))
     await hooks.dispatch(started(), CTX)
     store.paused = True
     await hooks.dispatch(events.RunFailed(error=RunCancelled("stop")), CTX)

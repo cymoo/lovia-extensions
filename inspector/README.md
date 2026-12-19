@@ -16,7 +16,7 @@ In lovia web, **Settings → Extensions**, install from
 https://github.com/cymoo/lovia-extensions/tree/main/inspector
 ```
 
-then restart `lovia web`. It needs lovia 1.2.0 or newer. Runs from before it
+then restart `lovia web`. It needs lovia 1.3.0 or newer. Runs from before it
 was installed are not in the record.
 
 ## The page
