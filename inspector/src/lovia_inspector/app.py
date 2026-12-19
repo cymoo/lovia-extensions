@@ -58,12 +58,8 @@ def build_router(store: Store, api: Any) -> APIRouter:
         """The chat's calls by message; ``run`` and ``index`` are a message's
         ``entry``: the call to show for it."""
         detail = await _chat(api, session_id)
-        if not detail.get("entries"):
-            # lovia answers for any id: a chat it does not list was deleted.
-            res = await api.get("/api/sessions", params={"ids": session_id})
-            res.raise_for_status()
-            if not res.json():
-                raise HTTPException(404, "no such chat")
+        if not detail["exists"]:  # lovia answers for any id
+            raise HTTPException(404, "no such chat")
         entry = (run, index) if run is not None and index is not None else None
 
         def read() -> dict[str, Any]:
@@ -72,6 +68,14 @@ def build_router(store: Store, api: Any) -> APIRouter:
                 return report.listing(db, session_id, detail, entry)
 
         return await asyncio.to_thread(read)
+
+    @router.get("/chats/{session_id}/mark")
+    def mark(session_id: str) -> dict[str, str]:
+        """The listing's ``mark`` as it is now, for a page that follows a run.
+        Asked every other second, so it reads what is written and does not
+        make the writer commit."""
+        with store.read() as db:
+            return {"mark": report.mark(db, session_id)}
 
     @router.get("/calls/{call_id}")
     def call(call_id: int, expand: bool = False) -> dict[str, Any]:

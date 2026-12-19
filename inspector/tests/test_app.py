@@ -206,6 +206,41 @@ async def test_a_retry_a_failure_and_a_stop(
     assert (stopped["id"], stopped["status"]) == (live["id"], "cancelled")
 
 
+async def test_a_page_can_follow_a_run(
+    inspected: Any, script: Any, turn: Any, gated: Any, until: Any
+) -> None:
+    """The mark the listing carries differs once there is more to read."""
+
+    async def mark() -> str:
+        res = await inspected.client.get(f"/ext/inspector/chats/{chat}/mark")
+        assert res.status_code == 200, res.text
+        return str(res.json()["mark"])
+
+    script.append(turn.said("Hi.", 100, 5))
+    chat = await inspected.chat("Hello")
+    ended = await inspected.listing(chat)
+    assert ended["live"] is False and ended["mark"] == await mark()
+
+    (inspected.served.workspace / "a.py").write_text("x = 1\n", "utf-8")
+    first, second = gated(turn.called("read_file", {"path": "a.py"})), gated(turn.said("Read."))
+    script += [first, second]
+    running = asyncio.create_task(inspected.chat("Read a.py", chat))
+    await until(lambda: first.reached)
+    going = await inspected.listing(chat)
+    assert going["live"] is True and going["mark"] != ended["mark"]
+    first.open()
+    await until(lambda: second.reached)
+
+    async def moved() -> bool:  # with nobody reading the listing
+        return await mark() != going["mark"]
+
+    await until(moved)
+    assert len((await inspected.listing(chat))["groups"][-1]["items"]) == 2
+    second.open()
+    await running
+    assert (await inspected.listing(chat))["live"] is False
+
+
 async def test_paused_it_records_nothing(inspected: Any, script: Any, turn: Any) -> None:
     client = inspected.client
     status = (await client.get("/ext/inspector/status")).json()

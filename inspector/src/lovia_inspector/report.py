@@ -36,6 +36,19 @@ def _took(row: Any) -> float | None:
     return None if row["ended_at"] is None else row["ended_at"] - row["started_at"]
 
 
+def mark(db: sqlite3.Connection, session_id: str) -> str:
+    """Differs once a run has added to the chat's record. Its calls come one
+    after another, so the latest one and the latest decision tell."""
+    call = db.execute(
+        "SELECT id, status, retries FROM calls WHERE session_id = ? ORDER BY id DESC LIMIT 1",
+        (session_id,),
+    ).fetchone()
+    decided = db.execute(
+        "SELECT max(id) FROM decisions WHERE session_id = ?", (session_id,)
+    ).fetchone()[0]
+    return json.dumps([*(call or ()), decided])
+
+
 def listing(
     db: sqlite3.Connection,
     session_id: str,
@@ -187,6 +200,9 @@ def listing(
     return {
         "session_id": session_id,
         "title": detail.get("title"),
+        # A run is going: ask for the mark until it differs from this one.
+        "live": detail.get("active_run_id") is not None,
+        "mark": mark(db, session_id),
         "groups": list(groups.values()),
         "selected": selected,
         # What a bar is drawn against when a call's window is not known.

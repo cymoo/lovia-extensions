@@ -603,6 +603,8 @@ function Call({ d, group, n, expand, setExpand }) {
 
 // ------------------------------------------------------------------- page -
 
+const FOLLOW_EVERY = 2000;
+
 function Menu({ status, onPause, onClear, canClear }) {
   const [open, setOpen] = useState(false);
   const root = useRef(null);
@@ -653,11 +655,17 @@ function Page({ sessionId, entry }) {
   const first = useRef(true);
   const unrecorded = useRef(false);
   const calls = useRef(null);
+  const atEnd = useRef(false); // the left column shows its last call
+  const asked = useRef(0); // only the latest load's answer is shown
 
   const load = useCallback(async () => {
     const at = first.current && entry ? `?run=${enc(entry.run)}&index=${entry.index}` : '';
+    const mine = ++asked.current;
     try {
       const [next, state] = await Promise.all([sessionId ? call(`/chats/${enc(sessionId)}${at}`) : null, call('/status')]);
+      if (mine !== asked.current) return;
+      const left = calls.current;
+      atEnd.current = Boolean(left) && left.scrollHeight - left.scrollTop - left.clientHeight < 8;
       const ids = next ? callsOf(next).map((c) => c.id) : [];
       setStatus(state);
       setList(next);
@@ -669,6 +677,7 @@ function Page({ sessionId, entry }) {
       setRound((n) => n + 1);
       first.current = false;
     } catch (err) {
+      if (mine !== asked.current) return;
       if (err.status !== 404) return setFailed(true);
       dropped();
       call('/status').then(setStatus, () => {});
@@ -678,13 +687,14 @@ function Page({ sessionId, entry }) {
   useEffect(() => {
     load();
     let timer = 0;
-    // A run of this chat began or ended; `open`: the stream is back, read again.
+    // A run of this chat began, ended, or waits on an approval or has its
+    // answer; `open`: the stream is back, read again.
     const off = lovia.on('lifecycle', ({ event, data }) => {
       if (event === 'session_deleted' && sessionId && (data?.all || data?.session_ids?.includes(sessionId))) {
         clearTimeout(timer);
         return dropped();
       }
-      const mine = ['run_started', 'run_finished', 'session_rewound'].includes(event) && data?.session_id === sessionId;
+      const mine = ['run_started', 'run_status', 'run_finished', 'session_rewound'].includes(event) && data?.session_id === sessionId;
       if (!mine && event !== 'open') return;
       clearTimeout(timer);
       timer = setTimeout(load, 300);
@@ -694,6 +704,29 @@ function Page({ sessionId, entry }) {
       off();
     };
   }, [load, sessionId]);
+
+  // No event tells of a run's calls: while one is going, ask whether there
+  // is anything new, and read the record only when there is.
+  const { live, mark } = list || {};
+  useEffect(() => {
+    if (!live) return undefined;
+    let on = true;
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      const now = await call(`/chats/${enc(sessionId)}/mark`).catch(() => null);
+      if (on && now && now.mark !== mark) load();
+    }, FOLLOW_EVERY);
+    return () => {
+      on = false;
+      clearInterval(timer);
+    };
+  }, [live, mark, load, sessionId]);
+
+  // The call picked stays picked; the column follows the new ones if it
+  // was at its end.
+  useEffect(() => {
+    if (atEnd.current && calls.current) calls.current.scrollTop = calls.current.scrollHeight;
+  }, [list]);
 
   useEffect(() => {
     if (selected == null) return setDetail(null);

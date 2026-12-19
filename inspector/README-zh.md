@@ -9,10 +9,10 @@
 
 ## 安装
 
-在 lovia web 的**设置 → 扩展**里，从这里安装：
+在 lovia web 的**设置 → 扩展**里安装：
 
 ```
-https://github.com/cymoo/lovia-extensions/tree/main/inspector
+lovia-inspector
 ```
 
 然后重启 `lovia web`。需要 lovia 1.3.0 或更新。安装之前的运行不在记录里。
@@ -38,7 +38,7 @@ https://github.com/cymoo/lovia-extensions/tree/main/inspector
 
 后台任务是一个单独的对话，有它自己的记录：从任务的对话里打开。
 
-页面显示的是打开那一刻的运行情况，运行开始或结束时会刷新。
+运行进行中，新的调用几秒内就会出现在左边；正在看的那次调用不会被换掉。
 
 ## 它存了什么
 

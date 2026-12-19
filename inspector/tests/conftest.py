@@ -12,29 +12,25 @@ from lovia.exceptions import ContextOverflowError, ProviderError
 from lovia.testing import call, text
 
 
-class Overflow:
-    """A scripted turn the provider refuses: the request is over its window."""
-
-
-class Busy:
-    """A scripted turn the provider fails once, to be tried again."""
-
-
-def _reported(made: Any, inp: int, out: int, read: int, write: int, took: float, why: str) -> Any:
+def _reported(made: Any, inp: int, out: int, read: int, write: int, why: str) -> Any:
     usage = Usage(
         input_tokens=inp, output_tokens=out, cache_read_tokens=read, cache_write_tokens=write
     )
-    made = dataclasses.replace(made, usage=usage, finish_reason=why)
-    made.took = took
-    return made
+    return dataclasses.replace(made, usage=usage, finish_reason=why)
 
 
 class Turn:
-    """Scripted turns with the usage a provider would report, answered after
-    ``took`` seconds."""
+    """Scripted turns with the usage a provider would report."""
 
-    overflow = Overflow
-    busy = Busy
+    @staticmethod
+    def overflow() -> Exception:
+        """A call the provider refuses: the request is over its window."""
+        return ContextOverflowError("prompt is too long")
+
+    @staticmethod
+    def busy() -> Exception:
+        """A call the provider fails, for the run to retry."""
+        return ProviderError("Overloaded", status_code=529, retryable=True, retry_after=0.05)
 
     @staticmethod
     def said(
@@ -43,10 +39,9 @@ class Turn:
         out: int = 1,
         read: int = 0,
         write: int = 0,
-        took: float = 0,
         finish: str = "stop",
     ) -> Any:
-        return _reported(text(words), inp, out, read, write, took, finish)
+        return _reported(text(words), inp, out, read, write, finish)
 
     @staticmethod
     def called(
@@ -56,30 +51,14 @@ class Turn:
         out: int = 1,
         read: int = 0,
         write: int = 0,
-        took: float = 0,
     ) -> Any:
-        return _reported(call(name, args), inp, out, read, write, took, "tool_calls")
+        return _reported(call(name, args), inp, out, read, write, "tool_calls")
 
 
 @pytest.fixture
-def turn(script: Any) -> type[Turn]:
-    """``turn.said(...)`` and ``turn.called(...)``; ``turn.overflow()``: a
-    call the provider refuses as over its window; ``turn.busy()``: one it
-    fails for the run to retry."""
-    stream = script.model.stream
-
-    async def refusing(entries: Any, **kwargs: Any) -> Any:
-        if script and isinstance(script[0], Overflow | Busy):
-            script.model.entries.append(list(entries))
-            if isinstance(script.pop(0), Overflow):
-                raise ContextOverflowError("prompt is too long")
-            raise ProviderError("Overloaded", status_code=529, retryable=True, retry_after=0.05)
-        if script and getattr(script[0], "took", 0):
-            await asyncio.sleep(script[0].took)
-        async for delta in stream(entries, **kwargs):
-            yield delta
-
-    script.model.stream = refusing
+def turn() -> type[Turn]:
+    """``turn.said(...)``, ``turn.called(...)``, ``turn.overflow()`` and
+    ``turn.busy()``, for the ``script``."""
     return Turn
 
 
