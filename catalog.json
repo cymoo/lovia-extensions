@@ -65,6 +65,14 @@
       }
     },
     {
+      "id": "pet",
+      "source": "lovia-pet",
+      "description": {
+        "en": "Pet: a cat on the page that shows when a chat needs you",
+        "zh": "宠物：页面上的一只小猫，有对话在等你时告诉你"
+      }
+    },
+    {
       "id": "snake",
       "source": "lovia-snake",
       "description": {

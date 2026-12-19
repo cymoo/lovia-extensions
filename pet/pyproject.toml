@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lovia-pet"
+version = "0.1.0"
+description = "A cat on lovia web's page that shows when a chat needs you"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+# Nothing: the cat is a page script. Never lovia, httpx, pydantic or fastapi:
+# `pip install --target` would put a second copy beside the extension.
+dependencies = []
+
+[project.optional-dependencies]
+# The lovia it runs on, checked before it is installed or loaded; no install
+# asks for this extra. 1.3.2: openChat's `latest`, and --lv-z-float.
+host = ["lovia[web]>=1.3.2"]
+
+[project.urls]
+Repository = "https://github.com/cymoo/lovia-extensions"
+
+[project.entry-points."lovia.web.extensions"]
+pet = "lovia_pet:extension"  # the name is the extension's id
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+lovia_pet = ["static/*"]

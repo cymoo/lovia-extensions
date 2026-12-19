@@ -1,0 +1,194 @@
+.pet {
+  --pet-size: 68px;
+  z-index: var(--lv-z-float);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Its place is kept from the nearest corner, and never out of the window. */
+.pet:not(.pet-docked) {
+  position: fixed;
+}
+.pet[data-x='right'] {
+  right: clamp(8px, var(--pet-x), calc(100% - var(--pet-size) - 8px));
+}
+.pet[data-x='left'] {
+  left: clamp(8px, var(--pet-x), calc(100% - var(--pet-size) - 8px));
+}
+.pet[data-y='bottom'] {
+  bottom: clamp(8px, var(--pet-y), calc(100% - var(--pet-size) - 8px));
+}
+.pet[data-y='top'] {
+  top: clamp(8px, var(--pet-y), calc(100% - var(--pet-size) - 8px));
+}
+/* In the top bar, when there is no room beside the composer. */
+.pet-docked {
+  --pet-size: 30px;
+  position: relative;
+  flex: none;
+  margin: 0 4px;
+}
+
+.pet-cat {
+  position: relative;
+  display: block;
+  width: var(--pet-size);
+  height: var(--pet-size);
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.pet-docked .pet-cat {
+  border-radius: 8px;
+  touch-action: manipulation;
+}
+/* A finger needs more than 30px. */
+.pet-docked .pet-cat::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+.pet-dragging .pet-cat {
+  cursor: grabbing;
+}
+.pet-cat:focus-visible {
+  outline: 2px solid var(--lv-ink);
+  outline-offset: 2px;
+}
+
+/* ---- the drawing: the cat's own colours are the same on every theme ---- */
+.pet-cat {
+  --fur: #f8f4ea;
+  --patch: #9297a8;
+  --line: #45434f;
+  --pink: #eab0b3;
+}
+.pet-body {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+}
+.pet-cat svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pet-fur,
+.pet-line,
+.pet-laptop {
+  stroke: var(--line);
+  stroke-width: 2.4;
+}
+.pet-fur { fill: var(--fur); }
+.pet-patch { fill: var(--patch); }
+.pet-pink { fill: var(--pink); }
+.pet-ink { fill: var(--line); }
+.pet-glint { fill: #fff; }
+.pet-laptop { fill: #6c7788; }
+.pet-logo { fill: var(--fur); opacity: 0.8; }
+.pet-stripe { stroke: var(--patch); stroke-width: 3; }
+.pet-t1 { stroke: var(--line); stroke-width: 10.4; }
+.pet-t2 { stroke: var(--fur); stroke-width: 5.6; }
+.pet-t3 { stroke: var(--patch); stroke-width: 5.6; }
+.pet-arm1 { stroke-width: 13; }
+.pet-arm2 { stroke-width: 8.2; }
+.pet-face { stroke: var(--line); stroke-width: 2.2; }
+.pet-bold { stroke-width: 3; }
+.pet-thin { stroke-width: 1.3; }
+/* The badges and the z are the page's, so they follow its theme. */
+.pet-badge circle { fill: var(--lv-warn); stroke: var(--lv-bg); stroke-width: 2; }
+.pet[data-pose='fail'] .pet-badge circle { fill: var(--lv-danger); }
+.pet-badge path { stroke: var(--lv-bg); stroke-width: 2.8; }
+.pet-zz path { stroke: var(--lv-muted); stroke-width: 1.8; }
+.pet-docked .pet-badge { transform: scale(1.25); transform-origin: 13% 19%; }
+.pet-docked[data-pose='fail'] .pet-badge { transform-origin: 85% 19%; }
+
+/* ---- what it says, and its menu ---- */
+.pet-say,
+.pet-menu {
+  position: absolute;
+  border: 1px solid var(--lv-border-strong);
+  border-radius: var(--lv-radius);
+  background: var(--lv-surface);
+  box-shadow: var(--lv-shadow-md);
+  color: var(--lv-ink);
+  font: inherit;
+}
+.pet-say {
+  width: max-content;
+  max-width: var(--pet-room, 220px);
+  padding: 6px 11px;
+  cursor: pointer;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.pet-menu {
+  z-index: 1;
+  min-width: 128px;
+  padding: 5px;
+}
+.pet-say[hidden],
+.pet-menu[hidden],
+.pet-menu button[hidden] {
+  display: none;
+}
+.pet[data-x='right'] > :is(.pet-say, .pet-menu) { right: 0; }
+.pet[data-x='left'] > :is(.pet-say, .pet-menu) { left: 0; }
+.pet[data-y='bottom'] > :is(.pet-say, .pet-menu) { bottom: calc(100% + 8px); }
+.pet[data-y='top'] > :is(.pet-say, .pet-menu) { top: calc(100% + 8px); }
+.pet-menu button {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--lv-radius-xs);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pet-menu button:is(:hover, :focus-visible) {
+  background: var(--lv-surface-2);
+  outline: none;
+}
+
+/* ---- motion: transforms of whole elements only, and none of them for ever
+   while nothing goes on, so a page left open comes to rest ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .pet[data-pose='idle'] .pet-body { animation: pet-breathe 4.5s ease-in-out 40; }
+  .pet[data-pose='idle'] .pet-swing { animation: pet-sway 3.6s ease-in-out 50; }
+  .pet[data-pose='idle'] .pet-blink { animation: pet-blink 5s 36; }
+  .pet[data-pose='sleep'] .pet-body { animation: pet-breathe 6s ease-in-out 10; }
+  .pet[data-pose='run'] .pet-tap { animation: pet-tap 0.5s ease-in-out infinite; }
+  .pet[data-pose='run'] .pet-late { animation-delay: -0.25s; }
+  .pet[data-pose='wait'] .pet-wave { animation: pet-wave 1.1s ease-in-out 55; }
+  .pet[data-pose='done'] .pet-body { animation: pet-hop 0.62s ease-out 2; }
+  .pet[data-pose='done'] .pet-swing { animation: pet-sway 0.7s ease-in-out infinite; }
+  .pet.pet-petted .pet-body { animation: pet-hop 0.5s ease-out 1; }
+}
+.pet-swing { transform-origin: 68% 86%; }
+.pet-blink { transform-origin: 50% 47%; }
+.pet-wave { transform-origin: 71% 79%; }
+@keyframes pet-breathe { 50% { transform: scaleY(0.965); } }
+@keyframes pet-blink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(0.1); } }
+@keyframes pet-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(9deg); } }
+@keyframes pet-tap { 50% { transform: translateY(-4%); } }
+@keyframes pet-wave { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(9deg); } }
+@keyframes pet-hop {
+  0%, 100% { transform: translateY(0); }
+  35% { transform: translateY(-15%) scaleY(1.04); }
+  70% { transform: translateY(0) scaleY(0.93); }
+}
