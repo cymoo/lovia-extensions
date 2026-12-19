@@ -85,23 +85,23 @@ async def _story(web: Any, script: list[Any], turn: Any) -> str:
     (workspace / "upload.py").write_text(SOURCE, "utf-8")
     (workspace / ".pytest_cache").mkdir()
     script += [
-        turn.called("read_file", {"path": "tests/test_upload.py"}, 12_410, 96, 0, 12_410, 0.4),
-        turn.called("read_file", {"path": "upload.py"}, 14_950, 88, 12_410, took=0.3),
-        turn.called("shell", {"command": "rm -rf .pytest_cache"}, 17_300, 64, 14_950, took=0.3),
-        turn.said(FOUND, 17_820, 512, 17_300, took=0.6),
+        turn.called("read_file", {"path": "tests/test_upload.py"}, 12_410, 96, 0, 12_410),
+        turn.called("read_file", {"path": "upload.py"}, 14_950, 88, 12_410),
+        turn.called("shell", {"command": "rm -rf .pytest_cache"}, 17_300, 64, 14_950),
+        turn.said(FOUND, 17_820, 512, 17_300),
     ]
     chat = await web.approving("上传测试偶尔会失败，帮我看看是哪里的问题")
     await web.client.patch(f"/api/sessions/{chat}", json={"title": "修复上传测试的偶发失败"})
     script += [
-        turn.called("read_file", {"path": "upload.py"}, 18_900, 72, 17_820, took=0.3),
+        turn.called("read_file", {"path": "upload.py"}, 18_900, 72, 17_820),
         turn.busy(),
-        turn.said(LONG, 21_400, 8_192, 18_900, took=0.7, finish="length"),
+        turn.said(LONG, 21_400, 8_192, 18_900, finish="length"),
     ]
     await web.chat("好，按你说的改，改完把每一处改动讲一遍", chat)
     script += [
         turn.overflow(),
         turn.said(SUMMARY, 9_000, 300),
-        turn.called("read_file", {"path": "upload.py"}, 8_640, 80, 4_100, took=0.4),
+        turn.called("read_file", {"path": "upload.py"}, 8_640, 80, 4_100),
         turn.said("剩下的改动都在 `step_9` 之后，只是把重试次数改成了参数。", 10_300, 240, 8_640),
     ]
     await web.chat("继续讲完", chat)
@@ -285,9 +285,11 @@ async def test_the_page(
     await expect(page.locator('[data-part="turn"][data-role="user"]').last).to_be_visible()
     assert await page.evaluate("window.lovia.state.view") is None
 
-    # 7. A run still going: its open call, then its answer without a reload.
-    gate = gated(turn.said("跑完了，40 个测试都通过。", 11_200, 60, read=10_300))
-    script.append(gate)
+    # 7. A run still going: its open call, then each thing it does, without a
+    # reload.
+    gate = gated(turn.called("read_file", {"path": "upload.py"}, 11_200, 60, read=10_300))
+    last = gated(turn.said("跑完了，40 个测试都通过。", 11_900, 60, read=11_200))
+    script += [gate, last]
     running = asyncio.create_task(web.chat("再跑一遍测试确认", chat))
     await until(lambda: gate.reached)
     await page.goto(f"{home}&session={chat}&view=inspector", wait_until="domcontentloaded")
@@ -298,15 +300,35 @@ async def test_the_page(
     await expect(view.locator(".inspector-metrics")).to_have_text("进行中")
     await expect(view.locator(".inspector-returned")).to_have_text("在等模型返回…")
     await _shot(page, f"9-running-{scheme}")
+    # The run goes on to its next call: it is listed, in view at the end of
+    # the column, and the call being read stays.
+    column = view.locator(".inspector-left")
+    await column.evaluate("el => { el.style.maxHeight = '160px'; el.scrollTop = 1e6; }")
     gate.open()
-    await running
+    await expect(rows).to_have_count(11)
+    assert not running.done()
+    await expect(rows.last).to_contain_text("进行中")
+    await expect(rows.last).to_be_in_viewport()
+    await expect(rows.nth(9)).to_have_attribute("aria-current", "true")
     await expect(metrics.first).to_have_text("输入 11,200")
+    await _shot(page, f"16-followed-{scheme}")
+    # Scrolled up, the column stays where it is.
+    await column.evaluate("el => { el.scrollTop = 0; }")
+    last.open()
+    await running
     await expect(rows.last.locator(".inspector-bar")).to_be_visible()
+    assert await column.evaluate("el => el.scrollTop") == 0
+
+    # Once the run has ended, the page asks no more.
+    polls: list[str] = []
+    page.on("request", lambda r: polls.append(r.url) if r.url.endswith("/mark") else None)
+    await page.wait_for_timeout(2_500)
+    assert polls == []
 
     # 8. An entry whose text is no longer kept says so.
     db = sqlite3.connect(web.served.data / "inspector.db")
     with db:
-        db.execute("DELETE FROM blobs WHERE kind = 'user'")
+        db.execute("DELETE FROM blobs WHERE kind = 'tool_result'")
     db.close()
     await page.reload(wait_until="domcontentloaded")
     await expect(view.locator('.inspector-row[data-state="new"]').last).to_contain_text(
@@ -321,7 +343,7 @@ async def test_the_page(
     await expect(view.locator(".inspector-right .inspector-line")).to_contain_text(
         "这条消息的调用没有记录"
     )
-    await expect(rows).to_have_count(10)
+    await expect(rows).to_have_count(11)
     await expect(view.locator('.inspector-call[aria-current="true"]')).to_have_count(0)
     await _shot(page, f"13-unrecorded-{scheme}")
     await rows.nth(1).click()

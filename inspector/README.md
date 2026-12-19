@@ -10,10 +10,10 @@ Hover a message in a chat and click the inspect icon next to copy, or open
 
 ## Install
 
-In lovia web, **Settings → Extensions**, install from
+In lovia web, **Settings → Extensions**, install
 
 ```
-https://github.com/cymoo/lovia-extensions/tree/main/inspector
+lovia-inspector
 ```
 
 then restart `lovia web`. It needs lovia 1.3.0 or newer. Runs from before it
@@ -46,8 +46,8 @@ On the right, the call you picked:
 A background task is a chat of its own, with its own record: open it from the
 task's chat.
 
-The page shows a run in progress as of when you opened it, and refreshes when
-a run starts or ends.
+While a run is going, its new calls join the list within a few seconds. The
+call you are reading stays open.
 
 ## What it keeps
 
