@@ -201,11 +201,9 @@ async def test_a_retry_a_failure_and_a_stop(
     assert found["groups"][-1]["label"] == "Once more" and found["groups"][-1]["entry"] is None
     res = await inspected.client.post("/api/chat/cancel", params={"session_id": chat})
     assert res.status_code == 200, res.text
-    # A stop lets the request in flight finish: the call is whole.
-    gate.open()
-    await running
+    await running  # a stop cuts the request in flight: the gate never opens
     *_, stopped = await inspected.calls(chat)
-    assert (stopped["id"], stopped["status"]) == (live["id"], "ok")
+    assert (stopped["id"], stopped["status"]) == (live["id"], "cancelled")
 
 
 async def test_paused_it_records_nothing(inspected: Any, script: Any, turn: Any) -> None:
@@ -395,5 +393,5 @@ def test_an_overflow_says_whether_the_run_went_on(tmp_path: Path) -> None:
 
 
 def test_it_needs_the_lovia_its_readmes_name(host: Any) -> None:
-    assert host.extra == ["lovia[web]>=1.2.0"]
-    assert host.readmes == {"README.md": {"1.2.0"}, "README-zh.md": {"1.2.0"}}
+    assert host.extra == ["lovia[web]>=1.3.0"]
+    assert host.readmes == {"README.md": {"1.3.0"}, "README-zh.md": {"1.3.0"}}

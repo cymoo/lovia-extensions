@@ -19,7 +19,7 @@
 | [themes](themes/README-zh.md) | 三套完整配色，浅色深色各一版：书页（暖纸）、潮汐（深海蓝）、高对比（AAA 级文字）；在设置 → 外观里挑选 | `lovia-themes` |
 | [usage](usage/README-zh.md) | 助手用了多少 token：按天、按模型、按对话，按你填的价格算费用 | `lovia-usage` |
 | [notify](notify/README-zh.md) | 回答好了、运行出错、助手在等你时推送到手机，经 ntfy、Bark 或 Webhook | `lovia-notify` |
-| [inspector](inspector/README-zh.md) | 每次模型调用发出了什么、和上一次相比变了什么、缓存为什么没命中；只存在本机，保留 7 天。需要 lovia 1.2.0 | `lovia-inspector` |
+| [inspector](inspector/README-zh.md) | 每次模型调用发出了什么、和上一次相比变了什么、缓存为什么没命中；只存在本机，保留 7 天。需要 lovia 1.3.0 | `lovia-inspector` |
 
 **安装：** 在 `lovia web`（0.9.475 及以后）里打开 设置 → 扩展，还没装的都列在
 **官方扩展**下面，点**安装**就从 PyPI 装好，然后重启 `lovia web`。更早的 lovia
