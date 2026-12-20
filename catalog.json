@@ -3,81 +3,91 @@
     {
       "id": "todos",
       "source": "lovia-todos",
+      "name": { "en": "To-dos", "zh": "待办" },
       "description": {
-        "en": "To-dos: what you said you would do, from every chat, on one page",
-        "zh": "待办：你在各个对话里说要做的事，集中在一页"
+        "en": "What you said you would do, from every chat, on one page",
+        "zh": "你在各个对话里说要做的事，集中在一页"
       }
     },
     {
       "id": "bookmarks",
       "source": "lovia-bookmarks",
+      "name": { "en": "Bookmarks", "zh": "收藏" },
       "description": {
-        "en": "Bookmarks: save a message, come back to it from one page",
-        "zh": "书签：收藏一条消息，从一个页面回到它"
+        "en": "Save a message, come back to it from one page",
+        "zh": "把消息存下来，从一个页面回到它"
       }
     },
     {
       "id": "usage",
       "source": "lovia-usage",
+      "name": { "en": "Usage", "zh": "用量" },
       "description": {
-        "en": "Usage: tokens and costs by day, by model and by chat",
-        "zh": "用量：按天、模型和对话统计 token 与费用"
+        "en": "Tokens and costs by day, by model and by chat",
+        "zh": "按天、模型和对话统计 token 与费用"
       }
     },
     {
       "id": "notify",
       "source": "lovia-notify",
+      "name": { "en": "Notifications", "zh": "通知" },
       "description": {
-        "en": "Notifications on your phone: a reply is ready, a run failed, the assistant waits",
-        "zh": "手机通知：回答好了、运行失败、助手在等你"
+        "en": "Tells your phone when a reply is ready, a run failed or the assistant waits",
+        "zh": "回答好了、运行失败、助手在等你时，推送到手机"
       }
     },
     {
       "id": "inspector",
       "source": "lovia-inspector",
+      "name": { "en": "Run inspector", "zh": "运行检查" },
       "description": {
-        "en": "Run inspector: what each model call was sent, and why the cache missed",
-        "zh": "运行检查：每次模型调用发出了什么，缓存为什么没命中"
+        "en": "What each model call was sent, and why the cache missed",
+        "zh": "每次模型调用发出了什么，缓存为什么没命中"
       }
     },
     {
       "id": "themes",
       "source": "lovia-themes",
+      "name": { "en": "Colour themes", "zh": "配色" },
       "description": {
-        "en": "Colour themes: whole palettes in light and dark",
-        "zh": "配色：整套的浅色与深色主题"
+        "en": "Whole palettes in light and dark",
+        "zh": "整套的浅色与深色主题"
       }
     },
     {
       "id": "weixin",
       "source": "lovia-weixin",
+      "name": { "en": "WeChat", "zh": "微信" },
       "description": {
-        "en": "WeChat: talk to the assistant from a WeChat chat",
-        "zh": "微信：在微信里和助手对话"
+        "en": "Talk to the assistant from a WeChat chat",
+        "zh": "在微信里和助手对话"
       }
     },
     {
       "id": "telegram",
       "source": "lovia-telegram",
+      "name": { "en": "Telegram", "zh": "Telegram" },
       "description": {
-        "en": "Telegram: talk to the assistant from a Telegram chat",
-        "zh": "Telegram：在 Telegram 里和助手对话"
+        "en": "Talk to the assistant from a Telegram chat",
+        "zh": "在 Telegram 里和助手对话"
       }
     },
     {
       "id": "pet",
       "source": "lovia-pet",
+      "name": { "en": "Pet", "zh": "宠物" },
       "description": {
-        "en": "Pet: a cat on the page that shows when a chat needs you",
-        "zh": "宠物：页面上的一只小猫，有对话在等你时告诉你"
+        "en": "A cat on the page that shows when a chat needs you",
+        "zh": "页面上的一只小猫，有对话在等你时告诉你"
       }
     },
     {
       "id": "snake",
       "source": "lovia-snake",
+      "name": { "en": "Snake", "zh": "贪吃蛇" },
       "description": {
-        "en": "Snake: a game to play while the assistant works",
-        "zh": "贪吃蛇：等助手干活时玩一局"
+        "en": "A game to play while the assistant works",
+        "zh": "等助手干活时玩的小游戏"
       }
     }
   ]

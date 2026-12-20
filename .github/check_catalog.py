@@ -1,6 +1,7 @@
 """catalog.json, which lovia's Settings → Extensions lists, against the
 directories here: every extension in it once, installed by its PyPI name,
-with words in English and Chinese. Stdlib only: ``python .github/check_catalog.py``.
+with a name and a description in English and Chinese. Stdlib only:
+``python .github/check_catalog.py``.
 """
 
 from __future__ import annotations
@@ -28,10 +29,11 @@ def problems() -> list[str]:
             found.append(f"{name}: in catalog.json, no such extension here")
         if entry.get("source") != SOURCE.format(name):
             found.append(f"{name}: source should be {SOURCE.format(name)}")
-        words = entry.get("description") or {}
-        for lang in ("en", "zh"):
-            if not isinstance(words.get(lang), str) or not words[lang].strip():
-                found.append(f"{name}: no {lang} description")
+        for field in ("name", "description"):
+            words = entry.get(field) or {}
+            for lang in ("en", "zh"):
+                if not isinstance(words.get(lang), str) or not words[lang].strip():
+                    found.append(f"{name}: no {lang} {field}")
     return found
 
 

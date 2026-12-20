@@ -41,7 +41,7 @@ home（lovia 0.9.486 及以后）：见[在自己的应用里](https://cymoo.git
   src/lovia_<id>/      包本身（以及 static/ 里的页面脚本）
   tests/
 template/              怎样新建一个：`lovia web init-extension`
-catalog.json           设置 → 扩展里列出的官方扩展：id、来源、中英文简介
+catalog.json           设置 → 扩展里列出的官方扩展：id、来源、中英文名称和简介
 conftest.py            共用的测试 fixture：一个真的 `lovia web` 加脚本化的模型
 pyproject.toml         整个仓库的 pytest 和 ruff 配置
 ```
@@ -66,8 +66,9 @@ pyproject.toml         整个仓库的 pytest 和 ruff 配置
 - 页面用 lovia 的 `--lv-…` 变量，这样明暗主题都跟得上；按钮、输入框和开关用它的
   [表单控件](https://github.com/cymoo/lovia/blob/main/docs/zh/web-extensions.md#表单控件)
   （`lv-btn`、`lv-input`、`lv-switch`）。
-- 把它加进 [`catalog.json`](catalog.json)，中英文各一句简介；CI 会拿这个文件和
-  目录对照检查。
+- 把它加进 [`catalog.json`](catalog.json)，名称和一句话简介都要有中英文；CI 会拿
+  这个文件和目录对照检查。简介要离开名称也能看懂：还不读 `name` 的 lovia 在它上面
+  显示的是 id。
 
 lovia 一侧的文档见
 [扩展页面](https://github.com/cymoo/lovia/blob/main/docs/zh/web-extensions.md)。
