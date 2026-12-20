@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lovia-inspector"
-version = "0.2.0"
+version = "0.2.1"
 description = "Run inspector for lovia web: what the model was sent on each call, and what changed since the call before"
 readme = "README.md"
 license = "MIT"
