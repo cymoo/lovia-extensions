@@ -37,6 +37,15 @@ async def _status(served: Any) -> dict[str, Any]:
     return dict((await served.client.get("/ext/telegram/status")).json())
 
 
+async def _needs_setup(served: Any) -> bool:
+    """What lovia's Settings → Extensions says of it."""
+    rows = {
+        row["id"]: row for row in (await served.client.get("/api/extensions")).json()["extensions"]
+    }
+    assert rows["telegram"]["status"] == "running", rows
+    return bool(rows["telegram"]["needs_setup"])
+
+
 async def _chat(served: Any) -> str:
     return str((await _status(served))["session_id"])
 
@@ -52,8 +61,7 @@ async def test_a_token_pairs_with_the_first_who_sends_the_code(
     lovia_web: Callable[..., Any], fake: FakeBot, script: list[Any], until: Any
 ) -> None:
     served = await lovia_web()
-    rows = {row["id"]: row for row in (await served.client.get("/api/extensions")).json()}
-    assert rows["telegram"]["status"] == "running", rows
+    assert await _needs_setup(served)
     assert await _status(served) == {"state": "setup"}
 
     bad = (await served.client.post("/ext/telegram/token", json={"token": "nope"})).json()
@@ -82,6 +90,7 @@ async def test_a_token_pairs_with_the_first_who_sends_the_code(
     fake.says(f"/pair {code}", sender=STRANGER, chat_type="group", chat_id=-5)
     await until(lambda: len(fake.offsets) >= 3 and fake.offsets[-1] == 4)
     assert (await _status(served))["state"] == "pairing" and not fake.texts(STRANGER)
+    assert await _needs_setup(served)  # a token, and still nobody to talk to
 
     fake.says(f"/pair {code}")
     await until(lambda: fake.texts())
@@ -89,6 +98,7 @@ async def test_a_token_pairs_with_the_first_who_sends_the_code(
     status = await _status(served)
     assert status["state"] == "connected" and status["bot"] == fake.username
     assert "code" not in status
+    assert not await _needs_setup(served)
 
     # It answers at once: no restart.
     script.append(text("pong"))
@@ -125,15 +135,20 @@ async def test_a_token_change_and_removal_apply_without_a_restart(
 
     # BotFather's /revoke: the same bot, a new token. Owner and chat stay.
     new_token = "123456789:BBAnotherTokenForTests_abcdefghijk"
+    assert not await _needs_setup(served)
     fake.token = new_token
+    await until(lambda: _needs_setup(served))  # the old one is refused: only a person can help
+    assert "不再认" in (await _status(served))["error"]
     res = await served.client.post("/ext/telegram/token", json={"token": new_token})
     assert res.json()["state"] == "connected"
+    assert not await _needs_setup(served)
     script.append(text("two"))
     fake.says("again")
     await until(lambda: fake.texts()[-1:] == ["two"])
     assert await _chat(served) == chat
 
     await served.client.post("/ext/telegram/disconnect")
+    assert await _needs_setup(served)
     polls = len(fake.offsets)
     fake.says("anyone?")
     await asyncio.sleep(0.3)

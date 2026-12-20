@@ -93,4 +93,6 @@ def build(ctx: ExtensionContext) -> Extension:
         styles=["view.css"],
         router=router,
         lifespan=lifespan,
+        # No channel on: there is nowhere to send a notice.
+        needs_setup=lambda: not store.settings.active(),
     )

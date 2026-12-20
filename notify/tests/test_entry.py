@@ -15,8 +15,8 @@ from lovia_notify.watch import Watcher, answer, first_line
 
 
 def test_it_needs_the_lovia_its_readmes_name(host: Any) -> None:
-    assert host.extra == ["lovia[web]>=0.9.492"]
-    assert host.readmes == {"README.md": {"0.9.492"}, "README-zh.md": {"0.9.492"}}
+    assert host.extra == ["lovia[web]>=1.5.0"]
+    assert host.readmes == {"README.md": {"1.5.0"}, "README-zh.md": {"1.5.0"}}
 
 
 def test_the_package_lists_no_lovia() -> None:

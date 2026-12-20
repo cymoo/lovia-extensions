@@ -27,7 +27,7 @@ def test_the_package_lists_no_dependencies() -> None:
 
 async def test_lovia_web_loads_it_and_serves_its_page(lovia_web: Any) -> None:
     client = (await lovia_web()).client
-    rows = {row["id"]: row for row in (await client.get("/api/extensions")).json()}
+    rows = {row["id"]: row for row in (await client.get("/api/extensions")).json()["extensions"]}
     assert rows["snake"]["status"] == "running", rows["snake"]
     assert rows["snake"]["version"] == lovia_snake.__version__
 

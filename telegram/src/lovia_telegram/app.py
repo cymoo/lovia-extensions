@@ -132,4 +132,5 @@ def build(ctx: ExtensionContext) -> Extension:
         router=router,
         lifespan=bridge.lifespan,
         customize=customize,
+        needs_setup=bridge.needs_setup,
     )
