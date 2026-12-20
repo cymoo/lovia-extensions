@@ -9,8 +9,8 @@ import lovia_telegram
 
 
 def test_it_needs_the_lovia_its_readmes_name(host: Any) -> None:
-    assert host.extra == ["lovia[web]>=0.9.492"]
-    assert host.readmes == {"README.md": {"0.9.492"}, "README-zh.md": {"0.9.492"}}
+    assert host.extra == ["lovia[web]>=1.5.0"]
+    assert host.readmes == {"README.md": {"1.5.0"}, "README-zh.md": {"1.5.0"}}
 
 
 async def test_the_bots_client_takes_lovias_network_settings() -> None:

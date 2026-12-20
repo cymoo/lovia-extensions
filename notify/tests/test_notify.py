@@ -14,7 +14,9 @@ from lovia.testing import call, text
 
 async def _start(lovia_web: Any, until: Any) -> Any:
     served = await lovia_web()
-    rows = {row["id"]: row for row in (await served.client.get("/api/extensions")).json()}
+    rows = {
+        row["id"]: row for row in (await served.client.get("/api/extensions")).json()["extensions"]
+    }
     assert rows["notify"]["status"] == "running", rows
 
     async def watching() -> bool:
@@ -58,6 +60,19 @@ async def _chat(served: Any, message: str) -> str:
 @pytest.fixture
 async def served(lovia_web: Any, until: Any, push: Any) -> Any:
     return await _start(lovia_web, until)
+
+
+async def test_it_needs_setup_until_a_channel_is_on(served: Any, push: Any) -> None:
+    async def needs_setup() -> bool:  # what lovia's Settings → Extensions says of it
+        rows = (await served.client.get("/api/extensions")).json()["extensions"]
+        return bool({row["id"]: row for row in rows}["notify"]["needs_setup"])
+
+    assert await needs_setup()
+    off = {"on": False}
+    await _configure(served, push, bark=off, webhook=off)  # ntfy stays on
+    assert not await needs_setup()
+    await _configure(served, push, ntfy=off, bark=off, webhook=off)
+    assert await needs_setup()
 
 
 # ----------------------------------------------------------------- events -

@@ -47,7 +47,7 @@ no new lovia release.
   src/lovia_<id>/      the package (and its static/ page scripts)
   tests/
 template/              how to start one: `lovia web init-extension`
-catalog.json           what Settings → Extensions offers: id, source, en/zh name and description
+catalog.json           what Settings → Extensions offers: id, source, en/zh name, description and README
 conftest.py            shared test fixtures: a real `lovia web` with a scripted model
 pyproject.toml         pytest and ruff settings for the whole repository
 ```
@@ -75,10 +75,14 @@ repository's `pyproject.toml` has them), add its package to `known-first-party` 
 - On the page, use lovia's `--lv-…` tokens, so it follows light and dark,
   and its [form controls](https://github.com/cymoo/lovia/blob/main/docs/en/web-extensions.md#form-controls)
   (`lv-btn`, `lv-input`, `lv-switch`) for buttons, fields and switches.
-- Add it to [`catalog.json`](catalog.json), with a name and a one-line
-  description, each in English and Chinese; CI checks the file against the
-  directories. The description must make sense without the name: a lovia that
-  doesn't read `name` yet shows the id above it.
+- If it does nothing until someone sets it up, say so with
+  [`Extension(needs_setup=)`](https://cymoo.github.io/lovia/web-writing-extensions/#extension):
+  Settings → Extensions then shows **Needs setup** and leads to its page. Only
+  for what a person has to do, not for an outage that ends by itself.
+- Add it to [`catalog.json`](catalog.json), with a name, a one-line
+  description and a link to its README, each in English and Chinese; CI checks
+  the file against the directories. The description must make sense without the
+  name: a lovia that doesn't read `name` yet shows the id above it.
 
 lovia's side is documented in
 [Extending the page](https://github.com/cymoo/lovia/blob/main/docs/en/web-extensions.md).

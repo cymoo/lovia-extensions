@@ -43,8 +43,13 @@ async def test_the_routes_log_in_over_http(
 ) -> None:
     served = await lovia_web()
     get = served.client.get
-    rows = {row["id"]: row for row in (await get("/api/extensions")).json()}
-    assert rows["weixin"]["status"] == "running", rows
+
+    async def needs_setup() -> bool:  # what lovia's Settings → Extensions says of it
+        rows = {row["id"]: row for row in (await get("/api/extensions")).json()["extensions"]}
+        assert rows["weixin"]["status"] == "running", rows
+        return bool(rows["weixin"]["needs_setup"])
+
+    assert await needs_setup()
     assert (await get("/ext/weixin/status")).json() == {"state": "disconnected"}
 
     fake.pin = "1234"
@@ -59,6 +64,7 @@ async def test_the_routes_log_in_over_http(
     pinned = await served.client.post("/ext/weixin/login/pin", json={"code": "1234"})
     assert pinned.status_code == 200
     await until(lambda: _is(current, "connected"))
+    assert not await needs_setup()
 
     # No restart: it already answers.
     script.append(text("pong"))
@@ -66,6 +72,7 @@ async def test_the_routes_log_in_over_http(
     await until(lambda: fake.texts() == ["pong"])
 
     assert (await served.client.post("/ext/weixin/logout")).json() == {"state": "disconnected"}
+    assert await needs_setup()
     assert (await served.client.post("/ext/weixin/login/cancel")).json() == {
         "state": "disconnected"
     }

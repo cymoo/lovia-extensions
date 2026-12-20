@@ -9,7 +9,7 @@ without notice; see [Not verified](#not-verified).
 
 ## Install
 
-Needs lovia 0.9.478 or newer. In `lovia web`: Settings → Extensions → install
+Needs lovia 1.5.0 or newer. In `lovia web`: Settings → Extensions → install
 
 ```
 lovia-weixin

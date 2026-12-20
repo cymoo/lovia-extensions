@@ -136,4 +136,5 @@ def build(ctx: ExtensionContext) -> Extension:
         router=router,
         lifespan=wechat.lifespan,
         customize=customize,
+        needs_setup=lambda: wechat.account is None,
     )

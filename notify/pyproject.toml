@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lovia-notify"
-version = "0.1.6"
+version = "0.1.7"
 description = "Phone notifications for lovia web: a reply is ready, a run failed, the assistant waits for you"
 readme = "README.md"
 license = "MIT"
@@ -15,9 +15,8 @@ dependencies = []
 
 [project.optional-dependencies]
 # The lovia it runs on, checked before it is installed or loaded; no install
-# asks for this extra. 0.9.492: ctx.events() says "open" and "close", and
-# lovia exports client_options.
-host = ["lovia[web]>=0.9.492"]
+# asks for this extra. 1.5.0: Extension(needs_setup=).
+host = ["lovia[web]>=1.5.0"]
 
 [project.urls]
 Repository = "https://github.com/cymoo/lovia-extensions"

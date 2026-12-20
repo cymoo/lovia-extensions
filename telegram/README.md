@@ -77,7 +77,7 @@ one); a chat keeps the folder it started in.
   the page says so. If the bot has a webhook, it is removed.
 - Answers stream by editing about once a second, to stay within Telegram's
   rate limits.
-- Needs lovia 0.9.492 or newer.
+- Needs lovia 1.5.0 or newer.
 
 ## Development
 

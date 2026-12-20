@@ -7,6 +7,10 @@
       "description": {
         "en": "What you said you would do, from every chat, on one page",
         "zh": "你在各个对话里说要做的事，集中在一页"
+      },
+      "homepage": {
+        "en": "https://github.com/cymoo/lovia-extensions/blob/main/todos/README.md",
+        "zh": "https://github.com/cymoo/lovia-extensions/blob/main/todos/README-zh.md"
       }
     },
     {
@@ -16,6 +20,10 @@
       "description": {
         "en": "Save a message, come back to it from one page",
         "zh": "把消息存下来，从一个页面回到它"
+      },
+      "homepage": {
+        "en": "https://github.com/cymoo/lovia-extensions/blob/main/bookmarks/README.md",
+        "zh": "https://github.com/cymoo/lovia-extensions/blob/main/bookmarks/README-zh.md"
       }
     },
     {
@@ -25,6 +33,10 @@
       "description": {
         "en": "Tokens and costs by day, by model and by chat",
         "zh": "按天、模型和对话统计 token 与费用"
+      },
+      "homepage": {
+        "en": "https://github.com/cymoo/lovia-extensions/blob/main/usage/README.md",
+        "zh": "https://github.com/cymoo/lovia-extensions/blob/main/usage/README-zh.md"
       }
     },
     {
@@ -34,6 +46,10 @@
       "description": {
         "en": "Tells your phone when a reply is ready, a run failed or the assistant waits",
         "zh": "回答好了、运行失败、助手在等你时，推送到手机"
+      },
+      "homepage": {
+        "en": "https://github.com/cymoo/lovia-extensions/blob/main/notify/README.md",
+        "zh": "https://github.com/cymoo/lovia-extensions/blob/main/notify/README-zh.md"
       }
     },
     {
@@ -43,6 +59,10 @@
       "description": {
         "en": "What each model call was sent, and why the cache missed",
         "zh": "每次模型调用发出了什么，缓存为什么没命中"
+      },
+      "homepage": {
+        "en": "https://github.com/cymoo/lovia-extensions/blob/main/inspector/README.md",
+        "zh": "https://github.com/cymoo/lovia-extensions/blob/main/inspector/README-zh.md"
       }
     },
     {
@@ -52,6 +72,10 @@
       "description": {
         "en": "Whole palettes in light and dark",
         "zh": "整套的浅色与深色主题"
+      },
+      "homepage": {
+        "en": "https://github.com/cymoo/lovia-extensions/blob/main/themes/README.md",
+        "zh": "https://github.com/cymoo/lovia-extensions/blob/main/themes/README-zh.md"
       }
     },
     {
@@ -61,6 +85,10 @@
       "description": {
         "en": "Talk to the assistant from a WeChat chat",
         "zh": "在微信里和助手对话"
+      },
+      "homepage": {
+        "en": "https://github.com/cymoo/lovia-extensions/blob/main/weixin/README.md",
+        "zh": "https://github.com/cymoo/lovia-extensions/blob/main/weixin/README-zh.md"
       }
     },
     {
@@ -70,6 +98,10 @@
       "description": {
         "en": "Talk to the assistant from a Telegram chat",
         "zh": "在 Telegram 里和助手对话"
+      },
+      "homepage": {
+        "en": "https://github.com/cymoo/lovia-extensions/blob/main/telegram/README.md",
+        "zh": "https://github.com/cymoo/lovia-extensions/blob/main/telegram/README-zh.md"
       }
     },
     {
@@ -79,6 +111,10 @@
       "description": {
         "en": "A cat on the page that shows when a chat needs you",
         "zh": "页面上的一只小猫，有对话在等你时告诉你"
+      },
+      "homepage": {
+        "en": "https://github.com/cymoo/lovia-extensions/blob/main/pet/README.md",
+        "zh": "https://github.com/cymoo/lovia-extensions/blob/main/pet/README-zh.md"
       }
     },
     {
@@ -88,6 +124,10 @@
       "description": {
         "en": "A game to play while the assistant works",
         "zh": "等助手干活时玩的小游戏"
+      },
+      "homepage": {
+        "en": "https://github.com/cymoo/lovia-extensions/blob/main/snake/README.md",
+        "zh": "https://github.com/cymoo/lovia-extensions/blob/main/snake/README-zh.md"
       }
     }
   ]

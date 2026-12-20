@@ -206,6 +206,8 @@ class Bridge:
         self._timers: dict[str, asyncio.TimerHandle] = {}
         self._tasks: set[asyncio.Task[Any]] = set()
         self._error: str | None = None
+        #: Telegram no longer takes the token: polling has stopped for good.
+        self._refused = False
         self._misses = 0
 
     # ------------------------------------------------------------ lifecycle -
@@ -258,6 +260,11 @@ class Bridge:
             out["error"] = self._error
         return out
 
+    def needs_setup(self) -> bool:
+        """No token, nobody paired, or a token only a new one can replace.
+        An outage is not among them: it ends by itself."""
+        return self.account is None or self.account.owner is None or self._refused
+
     # ---------------------------------------------------------------- setup -
 
     async def connect(self, token: str) -> str | None:
@@ -289,7 +296,7 @@ class Bridge:
         self.store.save_account(account)
         self.store.save()
         self.account, self.bot = account, BotAPI(self.http, token)
-        self._error, self._misses = None, 0
+        self._error, self._refused, self._misses = None, False, 0
         try:
             await self.bot.set_my_commands(COMMANDS)
         except (BotAPIError, httpx.HTTPError) as exc:
@@ -302,7 +309,7 @@ class Bridge:
         """Forget the token, the owner and the chats, and stop."""
         await self._stop_poller()
         await self._forget_chats()
-        self.account, self.bot, self._error = None, None, None
+        self.account, self.bot, self._error, self._refused = None, None, None, False
         self.store.forget()
 
     async def _forget_chats(self) -> None:
@@ -336,6 +343,7 @@ class Bridge:
                 updates = await bot.get_updates(state.offset)
             except BotAPIError as exc:
                 if exc.code == 401:
+                    self._refused = True
                     self._error = (
                         "Telegram 不再认这个 token（可能在 BotFather 里重置过），请断开后重新连接。"
                     )
