@@ -426,9 +426,10 @@ button.inspector-fold:hover {
   font-size: 12px;
   color: var(--lv-accent-text);
 }
+/* Off the row's head, whose hover is the text box's own colour. */
 .inspector-body,
 .inspector-body-gone {
-  margin: 0 8px 10px 30px;
+  margin: 6px 8px 10px 30px;
 }
 .inspector-body pre {
   max-height: 264px;
