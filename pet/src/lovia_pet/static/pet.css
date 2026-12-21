@@ -63,20 +63,11 @@
 }
 
 /* ---- the drawing: the cat's own colours are the same on every theme ---- */
-.pet-cat {
-  --fur: #f8f4ea;
-  --patch: #9297a8;
-  --line: #45434f;
-  --pink: #eab0b3;
-}
-.pet-body {
+.pet-cat :is(svg, span) {
   position: absolute;
   inset: 0;
-  transform-origin: 50% 100%;
 }
 .pet-cat svg {
-  position: absolute;
-  inset: 0;
   width: 100%;
   height: 100%;
   overflow: visible;
@@ -84,35 +75,28 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.pet-fur,
-.pet-line,
-.pet-laptop {
-  stroke: var(--line);
-  stroke-width: 2.4;
-}
-.pet-fur { fill: var(--fur); }
-.pet-patch { fill: var(--patch); }
-.pet-pink { fill: var(--pink); }
-.pet-ink { fill: var(--line); }
-.pet-glint { fill: #fff; }
-.pet-laptop { fill: #6c7788; }
-.pet-logo { fill: var(--fur); opacity: 0.8; }
-.pet-stripe { stroke: var(--patch); stroke-width: 3; }
-.pet-t1 { stroke: var(--line); stroke-width: 10.4; }
-.pet-t2 { stroke: var(--fur); stroke-width: 5.6; }
-.pet-t3 { stroke: var(--patch); stroke-width: 5.6; }
-.pet-arm1 { stroke-width: 13; }
-.pet-arm2 { stroke-width: 8.2; }
-.pet-face { stroke: var(--line); stroke-width: 2.2; }
-.pet-bold { stroke-width: 3; }
-.pet-thin { stroke-width: 1.3; }
+.pet-body { transform-origin: 50% 100%; }
+.pet-line { stroke: #45434f; stroke-width: 2.4; }
+.pet-face { stroke: #45434f; stroke-width: 2.2; }
+.pet-ink { fill: #45434f; }
+.pet-pink { fill: #e79a9f; }
+.pet-tongue { fill: #ee9aa3; }
+.pet-heart path { fill: #e0567f; }
+/* What it plays with comes from the page's middle, and is no part of the button. */
+.pet-toy { pointer-events: none; }
+.pet[data-x='left'] .pet-toy { transform: scaleX(-1); }
+/* Where it looks, from -1 to 1 each way: the eyes a little, the pupils more. */
+.pet-eyes { translate: calc(var(--look-x, 0) * 2%) calc(var(--look-y, 0) * 1.6%); }
+.pet-pupils { translate: calc(var(--look-x, 0) * 1.6%) calc(var(--look-y, 0) * 1.6%); }
+.pet[data-pose='ball'] .pet-eyes { --look-x: -1; --look-y: 0.6; }
+.pet[data-pose='ball'][data-x='left'] .pet-eyes { --look-x: 1; }
 /* The badges and the z are the page's, so they follow its theme. */
 .pet-badge circle { fill: var(--lv-warn); stroke: var(--lv-bg); stroke-width: 2; }
 .pet[data-pose='fail'] .pet-badge circle { fill: var(--lv-danger); }
 .pet-badge path { stroke: var(--lv-bg); stroke-width: 2.8; }
 .pet-zz path { stroke: var(--lv-muted); stroke-width: 1.8; }
-.pet-docked .pet-badge { transform: scale(1.25); transform-origin: 13% 19%; }
-.pet-docked[data-pose='fail'] .pet-badge { transform-origin: 85% 19%; }
+.pet-docked .pet-badge { transform: scale(1.25); transform-origin: 10% 15%; }
+.pet-docked[data-pose='fail'] .pet-badge { transform-origin: 87% 18%; }
 
 /* ---- what it says, and its menu ---- */
 .pet-say,
@@ -170,18 +154,37 @@
 @media (prefers-reduced-motion: no-preference) {
   .pet[data-pose='idle'] .pet-body { animation: pet-breathe 4.5s ease-in-out 40; }
   .pet[data-pose='idle'] .pet-swing { animation: pet-sway 3.6s ease-in-out 50; }
-  .pet[data-pose='idle'] .pet-blink { animation: pet-blink 5s 36; }
+  .pet[data-pose='idle'] .pet-eyes { animation: pet-blink 5s 36; }
   .pet[data-pose='sleep'] .pet-body { animation: pet-breathe 6s ease-in-out 10; }
   .pet[data-pose='run'] .pet-tap { animation: pet-tap 0.5s ease-in-out infinite; }
   .pet[data-pose='run'] .pet-late { animation-delay: -0.25s; }
   .pet[data-pose='wait'] .pet-wave { animation: pet-wave 1.1s ease-in-out 55; }
-  .pet[data-pose='done'] .pet-body { animation: pet-hop 0.62s ease-out 2; }
-  .pet[data-pose='done'] .pet-swing { animation: pet-sway 0.7s ease-in-out infinite; }
-  .pet.pet-petted .pet-body { animation: pet-hop 0.5s ease-out 1; }
+  .pet:is([data-pose='done'], [data-pose='hug']) .pet-body { animation: pet-hop 0.62s ease-out 2; }
+  .pet:is([data-pose='done'], [data-pose='pet'], [data-pose='hug'], [data-pose='ball']) .pet-swing {
+    animation: pet-sway 0.7s ease-in-out infinite;
+  }
+  .pet-eyes, .pet-pupils { transition: translate 0.15s ease-out; }
+  /* As long as play.js lets each go on. */
+  .pet-nuzzle { animation: pet-nuzzle 0.95s ease-in-out 2; }
+  .pet-heart { animation: pet-rise 1.3s ease-out both; }
+  .pet-flick { animation: pet-flick 0.42s ease-in-out infinite; }
+  .pet-ball { animation: pet-ball 3.1s both; }
+  .pet-bat { animation: pet-bat 3.1s ease-out; }
+  .pet[data-pose='yawn'] .pet-body { animation: pet-stretch 1.3s ease-in-out; }
+  .pet[data-pose='held'] .pet-body {
+    rotate: var(--pet-tilt, 0deg);
+    transition: rotate 0.25s ease-out;
+    transform-origin: 50% 8%;
+    animation: pet-dangle 1.6s ease-in-out infinite;
+  }
+  .pet.pet-landed .pet-body { animation: pet-land 0.48s ease-out; }
 }
-.pet-swing { transform-origin: 68% 86%; }
-.pet-blink { transform-origin: 50% 47%; }
-.pet-wave { transform-origin: 71% 79%; }
+.pet-swing { transform-origin: 68% 88%; }
+.pet-eyes { transform-origin: 50% 49%; }
+.pet-wave { transform-origin: 72% 80%; }
+.pet-nuzzle { transform-origin: 50% 70%; }
+.pet-flick { transform-origin: 50% 87%; }
+.pet-ball { transform-origin: 7% 83.4%; } /* its middle: it rolls */
 @keyframes pet-breathe { 50% { transform: scaleY(0.965); } }
 @keyframes pet-blink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(0.1); } }
 @keyframes pet-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(9deg); } }
@@ -191,4 +194,29 @@
   0%, 100% { transform: translateY(0); }
   35% { transform: translateY(-15%) scaleY(1.04); }
   70% { transform: translateY(0) scaleY(0.93); }
+}
+@keyframes pet-nuzzle { 0%, 100% { transform: rotate(0); } 33% { transform: rotate(9deg); } 67% { transform: rotate(-6deg); } }
+@keyframes pet-flick { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(13deg); } }
+@keyframes pet-dangle { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes pet-stretch { 45%, 60% { transform: scale(0.97, 1.09); } }
+@keyframes pet-rise {
+  0% { transform: translateY(10%) scale(0.7); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(-22%); opacity: 0; }
+}
+@keyframes pet-land {
+  0% { transform: translateY(-14%) scaleY(1.05); }
+  40% { transform: scaleY(0.82); }
+  70% { transform: scaleY(1.05); }
+}
+/* In, batted away twice, and in again to be caught. */
+@keyframes pet-ball {
+  0% { transform: translateX(-150%) rotate(-560deg); opacity: 0; animation-timing-function: ease-out; }
+  6% { opacity: 1; }
+  27%, 64%, 100% { transform: none; animation-timing-function: ease-out; }
+  44%, 81% { transform: translateX(-90%) rotate(-330deg); animation-timing-function: ease-in; }
+}
+@keyframes pet-bat {
+  0%, 23%, 33%, 60%, 70%, 100% { transform: none; }
+  28%, 65% { transform: translate(-9%, -13%); }
 }

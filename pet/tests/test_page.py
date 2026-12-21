@@ -322,11 +322,156 @@ async def test_hidden_until_the_command_brings_it_back(browser: Any, served: Any
     assert page.errors == []
 
 
+async def test_stroked_then_too_much_and_woken(browser: Any, served: Any) -> None:
+    page = await _open(browser, served, clock=True)
+    cat = page.locator(".pet-cat")
+    await cat.click()
+    await expect(_pet(page, "pet")).to_be_visible()
+    await expect(page.get_by_role("button", name="Pet: Nothing to do")).to_be_visible()
+    await _shot(page, "light-pet")
+    await page.clock.run_for(2000)
+    await expect(_pet(page, "idle")).to_be_visible()
+
+    await page.clock.run_for(3000)
+    for _ in range(5):
+        await cat.click()
+    await expect(_pet(page, "back")).to_be_visible()
+    await _shot(page, "light-back")
+    await page.clock.run_for(3500)
+    await expect(_pet(page, "idle")).to_be_visible()
+
+    await page.clock.run_for(11 * 60_000)
+    await expect(_pet(page, "sleep")).to_be_visible()
+    await cat.click()
+    await expect(_pet(page, "yawn")).to_be_visible()
+    await _shot(page, "light-yawn")
+    await page.clock.run_for(1500)
+    await expect(_pet(page, "idle")).to_be_visible()
+    assert page.errors == []
+
+
+async def test_it_dangles_while_it_is_dragged(browser: Any, served: Any) -> None:
+    page = await _open(browser, served)
+    box = await page.locator(".pet-cat").bounding_box()
+    await page.mouse.move(box["x"] + 34, box["y"] + 34)
+    await page.mouse.down()
+    await expect(_pet(page, "idle")).to_be_visible()
+    await page.mouse.move(box["x"] - 200, box["y"] - 200, steps=6)
+    await expect(_pet(page, "held")).to_be_visible()
+    await _shot(page, "light-held")
+    await page.mouse.up()
+    await expect(page.locator('.pet-landed[data-pose="idle"]')).to_be_visible()
+    await expect(page.locator(".pet-landed")).to_have_count(0)
+    assert page.errors == []
+
+
+@pytest.mark.parametrize("side", ["right", "left"])
+async def test_a_ball_from_the_menu_is_caught(browser: Any, served: Any, side: str) -> None:
+    stored = {"pet:corner": json.dumps(CORNER)} if side == "left" else {}
+    page = await _open(browser, served, stored=stored)
+    await page.locator(".pet-cat").click(button="right")
+    await page.get_by_role("button", name="Throw a ball of yarn").click()
+    await expect(page.locator(".pet-menu")).to_be_hidden()
+    await expect(_pet(page, "ball")).to_be_visible()
+    # It comes from the page's middle, whichever side the cat is on.
+    cat = await page.locator(".pet-cat").bounding_box()
+    ball = await page.locator(".pet-ball circle").bounding_box()
+    assert (ball["x"] < cat["x"]) == (side == "right")
+    await page.wait_for_timeout(1250)
+    await _shot(page, f"light-ball-{side}")
+    await expect(_pet(page, "hug")).to_be_visible()
+    await _shot(page, f"light-hug-{side}")
+    await expect(_pet(page, "idle")).to_be_visible()
+    assert page.errors == []
+
+
+async def test_no_play_while_a_chat_waits(browser: Any, served: Any, begin: Any) -> None:
+    page = await _open(browser, served, clock=True)
+    cat = page.locator(".pet-cat")
+    ball = page.get_by_role("button", name="Throw a ball of yarn")
+    await cat.click(button="right")
+    await ball.click()
+    await expect(_pet(page, "ball")).to_be_visible()
+    other = await begin("Tidy up", REMOVE, text("Removed."))
+    await expect(_pet(page, "wait")).to_be_visible()
+
+    await cat.click(button="right")
+    await expect(page.get_by_role("button", name="Another cat")).to_be_focused()
+    await expect(ball).to_be_hidden()
+    await page.keyboard.press("Escape")
+    box = await cat.bounding_box()
+    await page.mouse.move(box["x"] + 34, box["y"] + 34)
+    await page.mouse.down()
+    await page.mouse.move(box["x"] - 200, box["y"] - 200, steps=4)
+    await expect(page.locator('.pet-dragging[data-pose="wait"]')).to_be_visible()
+    await page.mouse.up()
+    await expect(page.locator(".pet-landed")).to_have_count(0)
+    await cat.click()
+    await page.wait_for_url(f"**session={other}")
+    assert page.errors == []
+
+
+async def test_a_run_that_finishes_ends_its_play(
+    browser: Any, served: Any, begin: Any, gated: Any
+) -> None:
+    page = await _open(browser, served)
+    gate = gated(text("Done."))
+    await begin("Sort the invoices", gate)
+    await expect(_pet(page, "run")).to_be_visible()
+    await page.locator(".pet-cat").click(button="right")
+    await page.get_by_role("button", name="Throw a ball of yarn").click()
+    await expect(_pet(page, "ball")).to_be_visible()
+    gate.open()
+    await expect(_pet(page, "done")).to_be_visible(timeout=2500)
+    assert page.errors == []
+
+
+async def test_another_cat_is_kept(browser: Any, served: Any) -> None:
+    page = await _open(browser, served, stored={"pet:look": '"a dog"'})
+    cat = page.locator(".pet-cat")
+    drawing = page.locator(".pet-body > svg").nth(1)  # its body and head
+    first = await drawing.inner_html()
+    await cat.click(button="right")
+    other = page.get_by_role("button", name="Another cat")
+    seen = {first}
+    for n in range(1, 6):
+        await other.click()
+        seen.add(await drawing.inner_html())
+        await _shot(page, f"look-{n}")
+    assert len(seen) == 6
+    last = await drawing.inner_html()
+    await page.reload(wait_until="domcontentloaded")
+    await expect(_pet(page, "idle")).to_be_visible()
+    assert await drawing.inner_html() == last
+    await cat.click(button="right")
+    await other.click()  # after the last, the first
+    assert await drawing.inner_html() == first
+    assert page.errors == []
+
+
+async def test_its_eyes_follow_the_pointer_when_it_is_near(browser: Any, served: Any) -> None:
+    page = await _open(browser, served)
+    await expect(_pet(page, "idle")).to_be_visible()
+    box = await page.locator(".pet-cat").bounding_box()
+    eyes = page.locator(".pet-eyes")
+    await page.mouse.move(box["x"] - 150, box["y"] + 34)
+    await expect(eyes).to_have_attribute("style", "--look-x: -1.00; --look-y: 0.00;")
+    await page.mouse.move(box["x"] + 34, box["y"] - 200)
+    await expect(eyes).to_have_attribute("style", "--look-x: 0.00; --look-y: -1.00;")
+    await page.mouse.move(300, 100)
+    await expect(eyes).to_have_attribute("style", "--look-x: 0.00; --look-y: 0.00;")
+    assert page.errors == []
+
+
 async def test_still_with_reduced_motion(browser: Any, served: Any, begin: Any) -> None:
     moving = "document.querySelector('.pet').getAnimations({ subtree: true }).length"
     page = await _open(browser, served, reduced_motion="reduce")
     await expect(_pet(page, "idle")).to_be_visible()
     assert await page.evaluate(moving) == 0
+    await page.locator(".pet-cat").click()
+    await expect(_pet(page, "pet")).to_be_visible()
+    assert await page.evaluate(moving) == 0
+    await expect(_pet(page, "idle")).to_be_visible()
     await begin("Tidy up", REMOVE, text("Removed."))
     await expect(_pet(page, "wait")).to_be_visible()
     assert await page.evaluate(moving) == 0
@@ -372,6 +517,9 @@ async def test_on_a_phone(browser: Any, served: Any, begin: Any, scheme: str) ->
     await expect(docked).to_be_visible()
     box = await docked.bounding_box()
     assert (box["width"], box["height"]) == (30, 30)
+    await _shot(page, f"{scheme}-phone-idle")
+    await page.locator(".pet-cat").tap()
+    await expect(_pet(page, "pet")).to_be_visible()
     other = await begin("整理文件", REMOVE, text("好了"))
     await expect(_pet(page, "wait")).to_be_visible()
     await expect(page.locator(".pet-say")).to_be_hidden()
@@ -389,6 +537,8 @@ async def test_on_a_phone(browser: Any, served: Any, begin: Any, scheme: str) ->
     await expect(page.get_by_role("button", name="隐藏", exact=True)).to_be_visible()
     await touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
     await expect(page.get_by_role("button", name="回到角落")).to_be_hidden()
+    await expect(page.get_by_role("button", name="扔毛线球")).to_be_hidden()
+    await expect(page.get_by_role("button", name="换一只")).to_be_visible()
     await _shot(page, f"{scheme}-phone-menu")
     await page.get_by_role("button", name="隐藏", exact=True).tap()
     await expect(page.locator(".pet")).to_have_count(0)

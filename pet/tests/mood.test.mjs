@@ -1,4 +1,4 @@
-// Run by test_mood.py, which puts mood.js beside it as mood.mjs.
+// Run by test_logic.py, which puts mood.js beside it as mood.mjs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MOMENT, SLEEP_AFTER, createMood, isTask } from './mood.mjs';
