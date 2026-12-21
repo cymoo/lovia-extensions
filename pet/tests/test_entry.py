@@ -35,7 +35,7 @@ async def test_lovia_web_loads_it_and_serves_its_script(lovia_web: Any) -> None:
     page = await client.get("/")
     assert "/ext/pet/static/pet.js" in page.text
     assert "/ext/pet/static/pet.css" in page.text
-    for name in ("pet.js", "cat.js", "mood.js", "pet.css"):
+    for name in ("pet.js", "cat.js", "looks.js", "mood.js", "play.js", "pet.css"):
         served = await client.get(f"/ext/pet/static/{name}")
         assert served.status_code == 200, name
         assert served.content == (STATIC / name).read_bytes()

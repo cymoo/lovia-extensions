@@ -1,13 +1,18 @@
 // A cat on the page that shows how the chats are doing: one look says whether
-// any of them needs you, a click takes you there.
+// any of them needs you, a click takes you there. With no chat to go to, it
+// plays.
 import { drawCat } from './cat.js';
+import { LOOKS } from './looks.js';
 import { createMood, isTask } from './mood.js';
+import { createPlay } from './play.js';
 
 const { lovia } = window;
 
 lovia.addMessages('en', {
   'pet.name': 'Pet',
   'pet.command': 'Show or hide the pet',
+  'pet.ball': 'Throw a ball of yarn',
+  'pet.next': 'Another cat',
   'pet.corner': 'Back to the corner',
   'pet.hide': 'Hide',
   'pet.hidden': 'Hidden. Type /pet to bring it back',
@@ -29,6 +34,8 @@ lovia.addMessages('en', {
 lovia.addMessages('zh', {
   'pet.name': '宠物',
   'pet.command': '显示或隐藏宠物',
+  'pet.ball': '扔毛线球',
+  'pet.next': '换一只',
   'pet.corner': '回到角落',
   'pet.hide': '隐藏',
   'pet.hidden': '已隐藏，输入 /pet 叫它回来',
@@ -71,6 +78,9 @@ const store = (key, value) => {
 let hidden = stored('hidden') === true;
 /** Where the user dragged it, from the nearest corner; null: never, or put back. */
 let corner = readCorner();
+const names = Object.keys(LOOKS);
+/** Which cat it is. */
+let look = names.includes(stored('look')) ? stored('look') : names[0];
 
 function readCorner() {
   const at = stored('corner');
@@ -81,6 +91,7 @@ function readCorner() {
 // ---- What it knows ---------------------------------------------------------
 
 const mood = createMood(Date.now());
+const play = createPlay();
 /** Chats looked up: their title, and the main chat of a subagent task. */
 const chats = new Map();
 let live = false; // the page hears the server's lifecycle events
@@ -181,9 +192,11 @@ const say = el('button', 'pet-say', { type: 'button', hidden: true, tabIndex: -1
 say.setAttribute('aria-hidden', 'true');
 const menu = el('div', 'pet-menu', { hidden: true });
 menu.setAttribute('role', 'group');
+const ball = el('button', '', { type: 'button' });
+const next = el('button', '', { type: 'button' });
 const home = el('button', '', { type: 'button' });
 const hide = el('button', '', { type: 'button' });
-menu.append(home, hide);
+menu.append(ball, next, home, hide);
 root.append(cat, say, menu);
 
 const words = ({ chat, say: said, pose }) => {
@@ -196,7 +209,12 @@ const words = ({ chat, say: said, pose }) => {
   });
 };
 
+/** It has something to tell, so it doesn't play. */
+const serious = (pose) => pose === 'wait' || pose === 'fail';
+
 let timer = 0;
+let drawn = '';
+let last = 'idle'; // what the chats did, as of the last update
 function update() {
   clearTimeout(timer);
   if (hidden) return;
@@ -204,18 +222,26 @@ function update() {
   const here = onScreen();
   if (here) mood.seen(here);
   const read = mood.read(here, now);
-  if (root.dataset.pose !== read.pose) {
-    root.dataset.pose = read.pose;
-    cat.innerHTML = drawCat(read.pose);
+  if (serious(read.pose) || (read.pose === 'done' && last !== 'done')) play.stop();
+  last = read.pose;
+  const act = play.read(now);
+  const pose = act?.pose ?? read.pose;
+  // Stroked again, it begins again.
+  const drawing = [look, pose, act?.since].join();
+  if (drawn !== drawing) {
+    drawn = drawing;
+    root.dataset.pose = pose;
+    cat.innerHTML = drawCat(LOOKS[look], pose);
   }
+  ball.hidden = serious(read.pose) || root.classList.contains('pet-docked');
   const text = words(read);
   say.textContent = text;
   // Not before it can name the chat: a title that is still on its way.
   const named = read.say?.count > 1 || chats.has(read.chat);
   say.hidden = !read.say || !named || root.classList.contains('pet-docked') || !menu.hidden;
   cat.setAttribute('aria-label', `${t('name')}: ${text}`);
-  const left = mood.next(now);
-  if (left !== null) timer = setTimeout(update, left);
+  const left = Math.min(mood.next(now) ?? Infinity, play.next(now) ?? Infinity);
+  if (left !== Infinity) timer = setTimeout(update, left);
 }
 
 // ---- Where it sits ---------------------------------------------------------
@@ -254,7 +280,10 @@ function place() {
   update();
 }
 
-/** @type {{ x: number, y: number, left: number, top: number } | null} */
+/**
+ * Where the pointer and the cat were at first; `at`: the pointer's last x.
+ * @type {{ x: number, y: number, left: number, top: number, at: number } | null}
+ */
 let drag = null;
 let moved = false; // this press dragged it or opened the menu: no click
 let press = 0;
@@ -269,14 +298,19 @@ function letGo() {
   clearTimeout(press);
   drag = null;
   root.style.transform = '';
+  root.style.removeProperty('--pet-tilt');
   root.classList.remove('pet-dragging');
+  if (play.read(Date.now())?.pose !== 'held') return;
+  play.stop();
+  root.classList.add('pet-landed');
+  update();
 }
 
 cat.addEventListener('pointerdown', (event) => {
   if (event.button !== 0) return;
   moved = false;
   const { left, top } = root.getBoundingClientRect();
-  drag = { x: event.clientX, y: event.clientY, left, top };
+  drag = { x: event.clientX, y: event.clientY, left, top, at: event.clientX };
   cat.setPointerCapture(event.pointerId); // a quick flick leaves the cat at once
   // Safari on iOS sends no contextmenu for a long press.
   if (event.pointerType === 'touch') {
@@ -295,10 +329,16 @@ cat.addEventListener('pointermove', (event) => {
     if (root.classList.contains('pet-docked')) return;
     moved = true;
     closeMenu();
+    root.classList.remove('pet-landed');
     root.classList.add('pet-dragging');
+    touch(play.hold);
   }
   const to = dropAt(event);
   root.style.transform = `translate(${to.left - drag.left}px, ${to.top - drag.top}px)`;
+  // Its feet lag behind the hand.
+  const tilt = Math.max(-16, Math.min(16, (event.clientX - drag.at) * 1.6));
+  root.style.setProperty('--pet-tilt', `${tilt}deg`);
+  drag.at = event.clientX;
 });
 cat.addEventListener('pointerup', (event) => {
   if (root.classList.contains('pet-dragging')) {
@@ -326,14 +366,20 @@ function go() {
     void lovia.openChat(chat, { latest: true }); // where the card is
     return;
   }
-  mood.wake(Date.now());
+  touch(play.stroke);
+}
+
+/** The user does something to it: nothing comes of it while it has news to tell. */
+function touch(act) {
+  const now = Date.now();
+  const { pose } = mood.read(onScreen(), now);
+  if (serious(pose)) return;
+  mood.wake(now);
+  act(now, pose === 'sleep');
   update();
-  root.classList.remove('pet-petted');
-  void root.offsetWidth; // so that a second click starts the hop again
-  root.classList.add('pet-petted');
 }
 cat.addEventListener('animationend', (event) => {
-  if (event.animationName === 'pet-hop') root.classList.remove('pet-petted');
+  if (event.animationName === 'pet-land') root.classList.remove('pet-landed');
 });
 cat.addEventListener('click', () => {
   if (moved) moved = false;
@@ -346,13 +392,15 @@ const outside = (event) => {
   if (!root.contains(event.target)) closeMenu();
 };
 function openMenu() {
+  ball.textContent = t('ball');
+  next.textContent = t('next');
   home.textContent = t('corner');
   hide.textContent = t('hide');
   menu.setAttribute('aria-label', t('name'));
   menu.hidden = false;
   document.addEventListener('pointerdown', outside);
   update();
-  (home.hidden ? hide : home).focus({ preventScroll: true });
+  menu.querySelector('button:not([hidden])').focus({ preventScroll: true });
 }
 function closeMenu() {
   if (menu.hidden) return;
@@ -372,6 +420,16 @@ root.addEventListener('keydown', (event) => {
   event.stopPropagation(); // Escape stops a run elsewhere on the page
   closeMenu();
 });
+ball.addEventListener('click', () => {
+  closeMenu();
+  touch(play.throwBall);
+});
+// The menu stays open: the next one may be the one.
+next.addEventListener('click', () => {
+  look = names[(names.indexOf(look) + 1) % names.length];
+  store('look', look);
+  update();
+});
 home.addEventListener('click', () => {
   corner = null;
   store('corner', null);
@@ -379,8 +437,34 @@ home.addEventListener('click', () => {
   place();
 });
 
+// ---- Its eyes follow the pointer -------------------------------------------
+
+const NEAR = 320; // px: farther off it looks straight ahead
+const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+let frame = 0;
+document.addEventListener('pointermove', (event) => {
+  if (root.dataset.pose !== 'idle' || event.pointerType !== 'mouse') return;
+  if (frame || hidden || still.matches) return;
+  frame = requestAnimationFrame(() => {
+    frame = 0;
+    const eyes = cat.querySelector('.pet-eyes');
+    if (!eyes || root.classList.contains('pet-docked')) return;
+    const { left, top } = root.getBoundingClientRect();
+    const x = event.clientX - left - SIZE / 2;
+    const y = event.clientY - top - SIZE / 2;
+    const far = Math.hypot(x, y);
+    // All the way from an arm's length on; less when it is right at its nose.
+    const by = far > NEAR ? 0 : 1 / Math.max(far, SIZE);
+    eyes.style.setProperty('--look-x', (x * by).toFixed(2));
+    eyes.style.setProperty('--look-y', (y * by).toFixed(2));
+  });
+});
+
+// ---- Hidden, and back ------------------------------------------------------
+
 function setHidden(value) {
   hidden = value;
+  play.stop();
   store('hidden', value || null);
   closeMenu();
   place();
